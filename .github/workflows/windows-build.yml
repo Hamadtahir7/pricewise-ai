@@ -1,0 +1,51 @@
+name: Build and smoke-test PriceWise for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "pricewise/**"
+      - "tests/**"
+      - "scripts/**"
+      - "launcher.py"
+      - "PriceWise.spec"
+      - "requirements*.txt"
+      - ".github/workflows/windows-build.yml"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-executable:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PRICEWISE_MODE: demo
+      PRICEWISE_OPEN_BROWSER: "0"
+      PRICEWISE_SCHEDULER_ENABLED: "0"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          architecture: x64
+          cache: pip
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Run source tests
+        run: python -m pytest -q
+      - name: Build the single-file executable
+        run: python -m PyInstaller --clean --noconfirm PriceWise.spec
+      - name: Smoke-test the actual Windows executable
+        run: python scripts/smoke_executable.py dist/PriceWise.exe
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: PriceWise-Windows-x64
+          path: dist/PriceWise.exe
+          if-no-files-found: error
+          retention-days: 14
