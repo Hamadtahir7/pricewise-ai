@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8.4,<10
+PyInstaller>=6.16,<7
+playwright>=1.57,<2
