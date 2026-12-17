@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% from 'partials/macros.html' import icon %}
+{% block title %}{{ code|default(500) }} — PriceWise AI{% endblock %}
+{% block content %}<section class="container error-page"><div class="empty-state">{{ icon('info') }}<p class="error-code">{{ code|default(500) }}</p><h1>{{ title|default('Something went wrong') }}</h1><p>{{ message|default('We could not complete that request. Please try again.') }}</p><a href="/" class="button button-primary">Back to PriceWise {{ icon('arrow') }}</a></div></section>{% endblock %}

@@ -1,0 +1,139 @@
+"""Concurrent, isolated live sources: SerpAPI plus independently parsed HTML.
+
+Sandbox prices come from real HTTP responses, but are *always* marked as sample
+prices. Only credentialed SerpAPI results may be described as live retail offers.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+import httpx
+
+from pricewise.scrapers import scrape_books, scrape_electronics
+from pricewise.scrapers.common import AccessPolicy, ScrapingError, parse_price, safe_web_url
+
+logger = logging.getLogger(__name__)
+SERPAPI_ENDPOINT = "https://serpapi.com/search.json"
+
+
+class ProviderError(Exception):
+    """Safe, user-facing explanation of a provider failure, without API credentials."""
+
+
+def normalize_serpapi_item(item: object) -> dict | None:
+    """Normalize Google Shopping fields without inventing absent prices or links."""
+    if not isinstance(item, Mapping):
+        return None
+    title = item.get("title")
+    if not isinstance(title, str) or not title.strip():
+        return None
+    raw_price = str(item.get("price") or "")
+    currency = "GBP" if "£" in raw_price or "GBP" in raw_price else "USD"
+    if any(symbol in raw_price for symbol in ("€", "EUR", "₹", "INR", "CAD", "AUD", "PKR")):
+        return None
+    extracted = item.get("extracted_price")
+    price = parse_price(extracted if extracted is not None else item.get("price"))
+    if price is None:
+        return None
+    link = safe_web_url(item.get("link")) or safe_web_url(item.get("product_link"))
+    return {
+        "title": title.strip()[:500], "price": price, "currency": currency,
+        "source": str(item.get("source") or "Google Shopping")[:200], "link": link,
+        "thumbnail": safe_web_url(item.get("thumbnail")),
+        "category": "general", "is_demo": False, "provenance": "serpapi",
+        "rating": item.get("rating") if isinstance(item.get("rating"), (int, float)) else None,
+        "delivery": str(item.get("delivery") or "")[:500],
+    }
+
+
+async def fetch_serpapi(query: str, client: httpx.AsyncClient, api_key: str) -> list[dict]:
+    """Consume the original Google Shopping API with a bounded response and timeout."""
+    try:
+        async with client.stream(
+            "GET", SERPAPI_ENDPOINT,
+            params={"engine": "google_shopping", "q": query, "api_key": api_key, "gl": "us", "hl": "en"},
+            timeout=client.timeout, follow_redirects=False,
+        ) as response:
+            if response.status_code != 200:
+                raise ProviderError("SerpAPI is unavailable or its credentials/quota need attention.")
+            content = bytearray()
+            async for chunk in response.aiter_bytes():
+                content.extend(chunk)
+                if len(content) > 2_000_000:
+                    raise ProviderError("SerpAPI response exceeded the safe size limit.")
+        parsed = httpx.Response(200, content=bytes(content)).json()
+        if not isinstance(parsed, dict) or parsed.get("error"):
+            raise ProviderError("SerpAPI could not complete this search.")
+        results = parsed.get("shopping_results", [])
+        if not isinstance(results, list):
+            raise ProviderError("SerpAPI returned an unexpected result format.")
+        return [offer for item in results[:100] if (offer := normalize_serpapi_item(item))]
+    except (httpx.HTTPError, ValueError, TypeError):
+        raise ProviderError("SerpAPI could not be reached or returned an invalid response.") from None
+
+
+def _enabled(value: object) -> bool:
+    return value is True or (isinstance(value, str) and value.lower() in {"1", "true", "yes", "on"})
+
+
+async def fetch_live_offers(query: str, config: Mapping[str, Any]) -> tuple[list[dict], list[str]]:
+    """Fetch independent sources concurrently; report partial failures as safe notices.
+
+    No database work belongs in these coroutines. The synchronous Flask service
+    persists the normalized results after ``asyncio.run`` completes. A custom
+    HTTPX_TRANSPORT is accepted for deterministic, network-free tests only.
+    """
+    if not isinstance(query, str) or not query.strip() or len(query) > 200:
+        raise ValueError("Enter a search query between 1 and 200 characters.")
+    query = query.strip()
+    jobs = []
+    names = []
+    key = str(config.get("SERPAPI_KEY") or "").strip()
+    scraping_enabled = _enabled(config.get("SCRAPING_ENABLED", True))
+    transport = config.get("HTTPX_TRANSPORT")
+    timeout = max(1.0, min(float(config.get("HTTP_TIMEOUT", 10)), 30.0))
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout, connect=min(timeout, 5.0)), follow_redirects=False,
+        limits=httpx.Limits(max_connections=6, max_keepalive_connections=4),
+        transport=transport,
+    ) as client:
+        if key:
+            names.append("SerpAPI")
+            jobs.append(fetch_serpapi(query, client, key))
+        if scraping_enabled:
+            # Pacing is a fixed policy, never controlled by untrusted request parameters.
+            policy = AccessPolicy(client, timeout=timeout)
+            names.extend(["Books to Scrape", "Web Scraper"])
+            jobs.extend([scrape_books(query, policy), scrape_electronics(query, policy)])
+        if not jobs:
+            return [], ["No live providers are enabled. Configure SerpAPI or enable educational HTML scraping."]
+        outcomes = await asyncio.gather(*jobs, return_exceptions=True)
+    offers = []
+    notices = []
+    for name, outcome in zip(names, outcomes):
+        if isinstance(outcome, BaseException):
+            if isinstance(outcome, asyncio.CancelledError):
+                raise outcome
+            # Avoid logging original exceptions because HTTPX URLs can carry API keys.
+            logger.warning("Product provider unavailable: %s (%s)", name, type(outcome).__name__)
+            if isinstance(outcome, (ScrapingError, ProviderError)):
+                notices.append(f"{name}: {outcome}")
+            else:
+                notices.append(f"{name}: this source is temporarily unavailable.")
+        else:
+            offers.extend(outcome)
+    seen = set()
+    unique = []
+    for offer in offers:
+        identity = (offer["title"].casefold(), offer["source"].casefold(), offer["currency"], offer["link"])
+        if identity not in seen:
+            unique.append(offer)
+            seen.add(identity)
+    if any(item["provenance"] == "scraped_sandbox" for item in unique):
+        notices.append("HTML was scraped live from educational sandbox websites. Their prices are sample values, not real retail offers.")
+    if not key:
+        notices.append("SerpAPI is not configured; real retailer shopping results are unavailable.")
+    return unique, notices

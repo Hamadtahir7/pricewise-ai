@@ -1,0 +1,46 @@
+{% from 'partials/macros.html' import icon, csrf with context %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare prices, discover alternatives and track the products you love with PriceWise AI.">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}PriceWise AI — Compare Prices with AI Precision{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="container navbar">
+      <a href="/" class="brand"><img src="{{ url_for('static', filename='images/logo.png') }}" width="32" height="32" alt=""><span>PriceWise AI</span></a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        {% if current_user %}<a href="/">{{ icon('home') }} Home</a>{% endif %}
+        <a href="/features" {% if request.path == '/features' %}aria-current="page"{% endif %}>Features</a>
+        <a href="/how-it-works" {% if request.path == '/how-it-works' %}aria-current="page"{% endif %}>How it Works</a>
+        <a href="/pricing" {% if request.path == '/pricing' %}aria-current="page"{% endif %}>Pricing</a>
+      </nav>
+      <div class="nav-account">
+        {% if current_user %}
+        <a class="dashboard-link" href="/dashboard">{{ icon('grid') }} <span>Dashboard</span></a>
+        <form action="/logout" method="post">{{ csrf() }}<button class="text-button logout" type="submit">{{ icon('logout') }}<span>Logout</span></button></form>
+        {% else %}
+        <a class="login-link" href="/login">Login</a><a class="button button-primary button-small" href="/login?tab=signup">Sign Up</a>
+        {% endif %}
+        <button type="button" class="icon-button mobile-menu-button" aria-controls="mobile-nav" aria-expanded="false" aria-label="Toggle navigation">{{ icon('menu') }}</button>
+      </div>
+    </div>
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden><a href="/features">Features</a><a href="/how-it-works">How it Works</a><a href="/pricing">Pricing</a>{% if current_user %}<a href="/dashboard">Dashboard</a>{% endif %}</nav>
+  </header>
+  {% if mode == 'demo' %}<div class="mode-banner">{{ icon('info') }}<span><strong>Demo mode</strong> · Sample prices for demonstration. No purchase or payment takes place here.</span></div>{% endif %}
+  <div class="flash-container container" aria-live="polite">
+  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash flash-{{ category }}" role="status">{{ icon('info') }}<span>{{ message }}</span><button type="button" class="flash-dismiss" aria-label="Dismiss message">×</button></div>{% endfor %}
+  </div>
+  <main id="main-content">{% block content %}{% endblock %}</main>
+  {% block footer %}
+  <footer class="site-footer"><div class="container footer-content"><div><a class="footer-brand" href="/">PriceWise AI</a><p>© 2026 PriceWise AI. Precision financial empowerment.</p></div><nav aria-label="Footer navigation"><a href="/about">About</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/contact">Contact</a></nav></div></footer>
+  {% endblock %}
+</body>
+</html>

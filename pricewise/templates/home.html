@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'partials/macros.html' import icon, product_card %}
+{% block content %}
+<section class="hero">
+  <h1>Compare Prices with AI Precision</h1>
+  <p>Experience effortless clarity in your shopping. Let our AI synthesize the best deals across the web, ensuring you never overpay.</p>
+  <form class="search-bar hero-search" action="/search" method="get" role="search">
+    {{ icon('search') }}<label class="sr-only" for="hero-query">Search any product</label>
+    <input id="hero-query" name="q" type="search" placeholder="Search any product..." required maxlength="200" autocomplete="off">
+    <button type="button" class="icon-button voice-search" data-input="hero-query" aria-label="Search using your voice">{{ icon('mic') }}</button>
+    <button class="search-submit" type="submit" aria-label="Search products">{{ icon('arrow') }}</button>
+  </form>
+  <p id="voice-status" class="voice-status" role="status" aria-live="polite"></p>
+  <nav class="category-pills" aria-label="Shop by category">{% for category in ['Electronics', 'Fashion', 'Groceries', 'Gaming', 'Home Appliances'] %}<a href="/search?q={{ category|urlencode }}">{{ category }}</a>{% endfor %}</nav>
+</section>
+<section class="container trending-section">
+  <div class="section-heading"><h2>Trending Deals</h2>{% if source_mode == 'demo' %}<span class="badge badge-demo">Sample catalog</span>{% elif source_mode == 'scraped_sandbox' %}<span class="badge badge-demo">Scraped sandbox samples</span>{% elif source_mode %}<span class="badge badge-live">Live results</span>{% endif %}</div>
+  {% if notice %}<p class="source-notice">{{ notice }}</p>{% endif %}
+  <div class="product-grid">{% for product in deals %}{{ product_card(product) }}{% else %}<div class="empty-state"><p>No deals are available right now.</p><a href="/search?q=headphones&mode=demo" class="button button-primary">Explore sample products {{ icon('arrow') }}</a></div>{% endfor %}</div>
+</section>
+{% endblock %}

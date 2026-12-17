@@ -1,0 +1,48 @@
+{% from 'partials/macros.html' import icon, money, demo_badge, product_image, csrf with context %}
+<div class="comparison-layout">
+  <div class="comparison-main">
+    <section class="panel top-pick">
+      <div class="pick-heading"><span class="badge badge-indigo">{{ icon('cpu') }} AI Top Pick</span>{{ demo_badge(product) }}</div>
+      <div class="pick-grid">
+        <div class="pick-image">{{ product_image(product) }}</div>
+        <div class="pick-description">
+          {% if product.rating %}<p class="rating"><span aria-hidden="true">★★★★★</span><span>{{ product.rating }} rating</span></p>{% endif %}
+          <div class="product-heading"><h1><a href="/products/{{ product.id }}">{{ product.name or product.title }}</a></h1>
+            <form method="post" action="/actions/wishlist">{{ csrf() }}<input type="hidden" name="product_id" value="{{ product.id }}"><input type="hidden" name="return_to" value="{{ request.full_path }}"><button class="icon-button wishlist-button" type="submit" aria-label="Save {{ product.name or product.title }} to wishlist" title="Save to wishlist">{{ icon('heart') }}</button></form>
+          </div>
+          <div class="price-box">
+            <p class="eyebrow">Lowest {{ 'sample' if product.is_demo else 'available' }} price</p>
+            <p class="hero-price">{{ money(product.price, product.currency or 'USD') }}</p>
+            <p class="retailer-line">{{ icon('shield') }} Available at {{ product.source or 'listed retailer' }}</p>
+            {% if product.is_demo %}<p class="field-help">Sample listing for demonstration. This is not a live offer.</p>{% if product.provenance == 'scraped_sandbox' and product.link %}<a href="{{ product.link }}" class="button button-green full-width" target="_blank" rel="noopener noreferrer">View scraped sandbox source {{ icon('external') }}</a>{% else %}<a href="#retailers" class="button button-green full-width">Compare sample retailers {{ icon('arrow') }}</a>{% endif %}
+            {% elif product.link %}<a href="{{ product.link }}" class="button button-green full-width" target="_blank" rel="noopener noreferrer">View at retailer {{ icon('external') }}</a>{% endif %}
+            <details class="alert-details"><summary>{{ icon('bell') }} Set Price Alert</summary>
+              {% if current_user %}<form action="/actions/alerts" method="post" class="alert-form">{{ csrf() }}<input type="hidden" name="product_id" value="{{ product.id }}"><input type="hidden" name="return_to" value="{{ request.full_path }}"><label for="target-price">Target price ({{ product.currency or 'USD' }})</label><div class="inline-form"><input id="target-price" name="target_price" type="number" min="0.01" max="10000000" step="0.01" placeholder="e.g. 99.00" required><button class="button button-primary" type="submit">Save</button></div>{% if product.is_demo %}<p class="field-help">This will be a demo alert using sample prices.</p>{% endif %}</form>
+              {% else %}<p class="field-help"><a href="/login?next={{ ('/products/' ~ product.id)|urlencode }}">Log in</a> to create a price alert.</p>{% endif %}
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="panel history-panel"><div class="section-heading"><h2>Price History</h2>{% if product.is_demo %}<span class="badge badge-demo">Sample history</span>{% endif %}</div>
+      {% set points = product.history|default([], true) %}
+      {% if points|length > 1 %}
+      <div class="price-chart" data-history='{{ points|tojson }}' data-currency="{{ product.currency or 'USD' }}" role="img" aria-label="{{ 'Sample p' if product.is_demo else 'P' }}rice history for {{ product.name or product.title }}"></div>
+      <details class="history-data"><summary>View price history data</summary><div class="table-scroll"><table><thead><tr><th>Date</th><th>Price</th><th>Data</th></tr></thead><tbody>{% for point in points %}<tr><td>{{ (point.recordedAt or point.recorded_at or point.date or '')[:10] }}</td><td>{{ money(point.price, product.currency or 'USD') }}</td><td>{{ 'Demo sample' if product.is_demo else 'Observed' }}</td></tr>{% endfor %}</tbody></table></div></details>
+      {% else %}<p class="muted">Not enough history yet for this product. Save it to your wishlist or set a price alert so PriceWise AI starts tracking it.</p>{% endif %}
+    </section>
+    <section class="panel" id="retailers"><div class="section-heading"><h2>Compare Retailers</h2><span class="muted small">{{ product.offers|default([], true)|length }} listings</span></div>
+      <p class="field-help comparison-explainer">Compare offers for this product. Check the final price, shipping and product details with the retailer.</p>
+      <div class="table-scroll"><table class="retailer-table"><thead><tr><th>Retailer</th><th>Price</th><th>Listing</th></tr></thead><tbody>
+        {% for offer in product.offers|default([], true) %}<tr><td><strong>{{ offer.store or offer.source }}</strong>{% if loop.first %}<span class="best-label">Lowest price</span>{% endif %}</td><td class="table-price">{{ money(offer.price, offer.currency or product.currency or 'USD') }}{% if offer.is_demo or product.is_demo %}<span class="sample-caption">Demo price</span>{% endif %}</td><td>{% if offer.is_demo or product.is_demo %}<span class="sample-caption">Sample listing</span>{% elif offer.link %}<a class="retailer-link" href="{{ offer.link }}" target="_blank" rel="noopener noreferrer">View {{ icon('external') }}</a>{% else %}<span class="muted small">No link available</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="3" class="muted">No retailer offers have been recorded yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+  </div>
+  <aside class="panel alternatives-panel"><h2>{{ icon('cpu') }} AI-Powered Alternatives</h2><p class="field-help">Similar products ranked by keyword overlap and savings.</p>
+    <div class="alternative-list">{% for alternative in alternatives|default([], true) %}
+      <article class="alternative-card"><a class="alternative-image" href="/products/{{ alternative.id }}">{{ product_image(alternative) }}</a><div><a class="alternative-title" href="/products/{{ alternative.id }}">{{ alternative.name or alternative.title }}</a>{% if alternative.similarity %}<span class="badge badge-indigo">{{ alternative.similarity }}% similar</span>{% endif %}<p class="alternative-price">{{ money(alternative.price, alternative.currency or 'USD') }}</p>{{ demo_badge(alternative) }}{% if alternative.savings and alternative.savings > 0 %}<span class="savings-label">Save {{ money(alternative.savings, alternative.currency or 'USD') }}{{ ' (sample)' if alternative.is_demo }}</span>{% endif %}</div></article>
+    {% else %}<div class="small-empty">{{ icon('cpu') }}<p>No cheaper alternatives found for this product yet.</p></div>{% endfor %}</div>
+    <p class="ranking-note">Recommendations use the original PriceWise similarity algorithm. Compare specifications before purchasing.</p>
+  </aside>
+</div>

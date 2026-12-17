@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% from 'partials/macros.html' import icon %}
+{% block title %}{{ product.name or product.title }} — PriceWise AI{% endblock %}
+{% block content %}<div class="container product-page"><a class="back-link" href="/search?q={{ (product.category or product.name)|urlencode }}&mode={{ 'demo' if product.is_demo else 'live' }}">← Back to search</a>{% if notice %}<div class="source-notice">{{ notice }}</div>{% endif %}{% include 'partials/product_detail.html' %}</div>{% endblock %}

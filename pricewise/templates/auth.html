@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'partials/macros.html' import icon, csrf with context %}
+{% set signup = tab == 'signup' %}
+{% block title %}{{ 'Create Account' if signup else 'Welcome Back' }} — PriceWise AI{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<section class="auth-wrapper"><div class="auth-card">
+  <div class="auth-heading"><div class="auth-logo"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="64" height="64"></div><h1>{{ 'Create Account' if signup else 'Welcome Back' }}</h1><p>{{ 'Start saving money today.' if signup else 'Access your precision financial tools.' }}</p></div>
+  <nav class="auth-tabs" aria-label="Account access"><a href="/login" class="{{ 'active' if not signup }}" {% if not signup %}aria-current="page"{% endif %}>Login</a><a href="/login?tab=signup" class="{{ 'active' if signup }}" {% if signup %}aria-current="page"{% endif %}>Sign Up</a></nav>
+  {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ '/signup' if signup else '/login' }}" class="auth-form">{{ csrf() }}
+    <input type="hidden" name="next" value="{{ request.args.get('next', '/dashboard') }}">
+    {% if signup %}<div class="form-field"><label for="name">Full Name</label><input id="name" name="name" type="text" placeholder="Your full name" required minlength="2" maxlength="100" autocomplete="name" value="{{ request.form.get('name', '') }}"></div>{% endif %}
+    <div class="form-field"><label for="email">Email Address</label><div class="input-with-icon">{{ icon('mail') }}<input id="email" name="email" type="email" placeholder="name@example.com" required maxlength="254" autocomplete="email" value="{{ request.form.get('email', '') }}"></div></div>
+    <div class="form-field"><label for="password">Password</label><div class="input-with-icon">{{ icon('lock') }}<input id="password" name="password" type="password" placeholder="Enter your password" required {% if signup %}minlength="8"{% endif %} maxlength="128" autocomplete="{{ 'new-password' if signup else 'current-password' }}"><button type="button" class="password-toggle icon-button" aria-label="Show password" aria-pressed="false">{{ icon('eye') }}</button></div>{% if signup %}<p class="field-help">Use at least 8 characters.</p>{% endif %}</div>
+    <button class="button button-primary full-width" type="submit">Continue {{ icon('arrow') }}</button>
+  </form>
+  {% if google_enabled %}<div class="separator"><span>or</span></div><a href="/api/auth/google" class="button button-soft full-width"><img src="{{ url_for('static', filename='images/google.png') }}" alt="" width="20" height="20">Continue with Google</a>{% else %}<p class="auth-note">Create a local account to save products and track prices. No external service is needed.</p>{% endif %}
+</div></section>
+{% endblock %}
