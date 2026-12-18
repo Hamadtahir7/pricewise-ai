@@ -29,3 +29,27 @@
 .drop-summary p { margin-top: 4px; font-size: 13px; }
 .drop-total span, .drop-total strong { display: block; }
 .drop-total strong { font-size: 22px; overflow-wrap: anywhere; }
+
+.dashboard-main, .dashboard-heading > div, .alert-row > div, .saved-card,
+.dashboard-section, .notification-row > div, .search-history-list a > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dashboard-main .section-heading, .saved-actions { flex-wrap: wrap; }
+.dashboard-main .alert-controls, .history-end { flex-shrink: 0; }
+@media (max-width: 760px) {
+  .dashboard-main .stats-grid { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
+  .dashboard-main .dashboard-products { grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); }
+  .dashboard-sidebar nav { flex-wrap: wrap; }
+  .dashboard-sidebar nav a { min-height: 44px; font-size: 13px; }
+  .dashboard-main .stat-card span, .dashboard-main .saved-actions .text-link,
+  .dashboard-main .alert-row p, .dashboard-main .notification-row button { font-size: 12px; }
+  .dashboard-main .remove-button, .dashboard-main .alert-controls button { min-height: 44px; min-width: 44px; }
+  .dashboard-main .notification-row { flex-wrap: wrap; }
+  .drop-summary { gap: 12px; padding: 16px; }
+}
+@media (max-width: 480px) {
+  .dashboard-sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-main .alert-row { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+  .dashboard-main .alert-controls { flex-direction: row; align-items: center; gap: 12px; }
+}
