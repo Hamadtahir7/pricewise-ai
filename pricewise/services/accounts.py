@@ -1,6 +1,8 @@
 """Password authentication, user-owned dashboard operations, and serialization."""
 from __future__ import annotations
 
+from decimal import Decimal
+
 from sqlalchemy import select
 from werkzeug.exceptions import BadRequest, Conflict, NotFound, Unauthorized
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -81,12 +83,22 @@ def serialize_alert(alert: PriceAlert) -> dict:
     return {"id": alert.id, "productId": alert.product_id, "product": serialize_product(alert.product), "targetPrice": float(alert.target_price), "status": alert.status, "createdAt": alert.created_at.isoformat()}
 
 
+def dashboard_item(item: Wishlist) -> dict:
+    saved = serialize_wishlist(item)
+    history = item.product.price_history
+    current = saved["product"]["price"]
+    saved["drop"] = None
+    if len(history) >= 2 and current is not None:
+        saved["drop"] = max(Decimal("0"), history[0].price - Decimal(str(current)))
+    return saved
+
+
 def dashboard_data(user_id: str) -> dict:
     wishlist = list(db.session.scalars(select(Wishlist).where(Wishlist.user_id == user_id).order_by(Wishlist.added_at.desc())))
     alerts = list(db.session.scalars(select(PriceAlert).where(PriceAlert.user_id == user_id).order_by(PriceAlert.created_at.desc())))
     history = list(db.session.scalars(select(SearchHistory).where(SearchHistory.user_id == user_id).order_by(SearchHistory.searched_at.desc()).limit(50)))
     notifications = list(db.session.scalars(select(Notification).where(Notification.user_id == user_id).order_by(Notification.created_at.desc()).limit(50)))
-    return {"wishlist": [serialize_wishlist(item) for item in wishlist], "alerts": [serialize_alert(item) for item in alerts],
+    return {"wishlist": [dashboard_item(item) for item in wishlist], "alerts": [serialize_alert(item) for item in alerts],
             "history": [{"id": item.id, "query": item.query, "searchedAt": item.searched_at.isoformat()} for item in history],
             "notifications": [{"id": item.id, "message": item.message, "is_read": item.is_read, "createdAt": item.created_at.isoformat(), "created_at": item.created_at.isoformat(), "email_status": item.email_status} for item in notifications],
             "stats": {"wishlist": len(wishlist), "alerts": sum(a.status == "active" for a in alerts), "searches": len(history), "savings": 0}}
