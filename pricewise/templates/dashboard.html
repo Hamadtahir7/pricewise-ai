@@ -20,6 +20,14 @@
           <span>{{ 'Sample' if total.sample else 'Live' }} · {{ total.currency }}</span>
           <strong>{{ money(total.amount, total.currency) }}</strong>
         </div>
+      {% else %}
+        {% if not wishlist %}
+          <a class="text-link" href="/">Find a product to track {{ icon('arrow') }}</a>
+        {% elif wishlist|selectattr('drop', 'ne', none)|list %}
+          <p>No drops among products with enough history.</p>
+        {% else %}
+          <p>Waiting for two recorded prices and a current offer.</p>
+        {% endif %}
       {% endfor %}
     </section>
     {% endif %}
@@ -28,6 +36,12 @@
       {% if wishlist %}<div class="product-grid dashboard-products">{% for item in wishlist %}{% if section != 'overview' or loop.index <= 4 %}<article class="saved-card"><a href="/products/{{ item.product.id }}"><div class="saved-image">{{ product_image(item.product) }}{{ demo_badge(item.product) }}</div><h3>{{ item.product.name }}</h3></a><div class="saved-price">{{ money(item.product.price, item.product.currency or 'USD') }}</div>
         {% if item.drop %}
           <p class="price-drop">Down {{ money(item.drop, item.product.currency) }} since first recorded</p>
+        {% elif item.product.price is none %}
+          <p class="muted small">Waiting for a current offer.</p>
+        {% elif item.drop is none %}
+          <p class="muted small">Not enough price history yet.</p>
+        {% else %}
+          <p class="muted small">At or above the first recorded price.</p>
         {% endif %}
         <div class="saved-actions"><a class="text-link" href="/products/{{ item.product.id }}">View product {{ icon('arrow') }}</a><form method="post" action="/actions/wishlist/{{ item.id }}/delete">{{ csrf() }}<button class="icon-button remove-button" type="submit" aria-label="Remove {{ item.product.name }} from wishlist" title="Remove from wishlist">{{ icon('trash') }}</button></form></div></article>{% endif %}{% endfor %}</div>{% else %}{{ empty_state('heart', 'No saved products yet', 'Search for something you’re eyeing and save it here to track its price.') }}{% endif %}
     </section>{% endif %}
