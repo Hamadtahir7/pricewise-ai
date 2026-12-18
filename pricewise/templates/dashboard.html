@@ -10,6 +10,18 @@
     <div class="dashboard-heading"><div><h1>{{ section_title }}</h1><p>{{ 'Welcome back, ' ~ current_user.name.split(' ')[0] ~ '.' if section == 'overview' else 'All your ' ~ section_title|lower ~ ' in one place.' }}</p></div><span class="avatar" title="{{ current_user.name }}">{{ current_user.name[:1]|upper }}</span></div>
     {% if section == 'overview' %}
     <div class="stats-grid"><a class="stat-card" href="/dashboard/wishlist"><div class="stat-icon">{{ icon('heart') }}</div><div><span>Saved products</span><strong>{{ stats.wishlist }}</strong></div></a><a class="stat-card" href="/dashboard/alerts"><div class="stat-icon">{{ icon('bell') }}</div><div><span>Active alerts</span><strong>{{ stats.alerts }}</strong></div></a><a class="stat-card" href="/dashboard/history"><div class="stat-icon">{{ icon('history') }}</div><div><span>Recent searches</span><strong>{{ stats.searches }}</strong></div></a></div>
+    <section class="drop-summary" aria-labelledby="drop-heading">
+      <div>
+        <h2 id="drop-heading">Wishlist price drops</h2>
+        <p>How much lower prices are now than when first recorded. Only decreases count.</p>
+      </div>
+      {% for total in stats.savings %}
+        <div class="drop-total">
+          <span>{{ 'Sample' if total.sample else 'Live' }} · {{ total.currency }}</span>
+          <strong>{{ money(total.amount, total.currency) }}</strong>
+        </div>
+      {% endfor %}
+    </section>
     {% endif %}
     {% if section in ['overview', 'wishlist'] %}
     <section class="dashboard-section"><div class="section-heading"><h2>Saved Products</h2>{% if section == 'overview' %}<a href="/dashboard/wishlist" class="text-link">View All {{ icon('arrow') }}</a>{% else %}<a href="/" class="text-link">Find more products {{ icon('arrow') }}</a>{% endif %}</div>
