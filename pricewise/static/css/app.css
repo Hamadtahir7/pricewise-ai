@@ -53,3 +53,7 @@
   .dashboard-main .alert-row { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
   .dashboard-main .alert-controls { flex-direction: row; align-items: center; gap: 12px; }
 }
+
+.target-error:empty { display: none; }
+.target-error { margin-top: 8px; font-size: 13px; color: #991b1b; }
+.alert-form input[aria-invalid="true"] { border-color: #b91c1c; }
