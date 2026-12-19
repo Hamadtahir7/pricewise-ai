@@ -61,6 +61,60 @@ def test_normalization_handles_missing_images_unsafe_links_and_currency():
     assert normalize_serpapi_item("invalid") is None
 
 
+@pytest.mark.parametrize("display_price", [
+    "JPY 1,200", "¥1,200", "Rs. 1,200", "pkr 1,200", "cad 1,200",
+    "C$1,200", "A$1,200", "eur 1,200", "CHF 1,200", "₩1,200",
+    "$12.50 GBP", "GBP 12.50 USD", "£12.50 USD",
+    "$10 - $20", "Call for price",
+])
+def test_serpapi_extracted_price_does_not_override_invalid_display_currency(display_price):
+    assert normalize_serpapi_item({
+        "title": "Imported headphones", "price": display_price, "extracted_price": 12.5,
+    }) is None
+
+
+@pytest.mark.parametrize("display_price, currency", [
+    ("$12.50", "USD"), ("USD 12.50", "USD"), ("12.50 usd", "USD"),
+    ("£12.50", "GBP"), ("gbp 12.50", "GBP"), ("12.50 gbp", "GBP"),
+    ("£12.50 GBP", "GBP"), ("$12.50 USD", "USD"),
+    ("12.50", "USD"),
+])
+@pytest.mark.parametrize("with_extracted_price", [False, True])
+def test_serpapi_supported_currencies_keep_their_identity(display_price, currency, with_extracted_price):
+    item = {"title": "Headphones", "price": display_price}
+    if with_extracted_price:
+        item["extracted_price"] = 12.5
+    result = normalize_serpapi_item(item)
+    assert result is not None
+    assert result["currency"] == currency
+    assert result["price"] == 12.5
+    assert result["provenance"] == "serpapi" and result["is_demo"] is False
+
+
+def test_serpapi_missing_display_price_preserves_us_search_default():
+    result = normalize_serpapi_item({"title": "Headphones", "extracted_price": 12.5})
+    assert result["currency"] == "USD" and result["price"] == 12.5
+
+
+def test_serpapi_mixed_currency_response_keeps_only_supported_offers():
+    def handler(request):
+        return httpx.Response(200, json={"shopping_results": [
+            {"title": "US headphones", "price": "$12.50", "extracted_price": 12.5},
+            {"title": "UK headphones", "price": "gbp 10.00", "extracted_price": 10},
+            {"title": "Japanese headphones", "price": "JPY 1,200", "extracted_price": 1200},
+            {"title": "Canadian headphones", "price": "C$15.00", "extracted_price": 15},
+        ]})
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            offers = await fetch_serpapi("headphones", client, "fixture-only-key")
+        assert [(offer["title"], offer["currency"], offer["price"]) for offer in offers] == [
+            ("US headphones", "USD", 12.5), ("UK headphones", "GBP", 10.0),
+        ]
+
+    asyncio.run(scenario())
+
+
 def test_live_sources_are_concurrent_and_isolate_partial_failure(monkeypatch):
     started = set()
     rendezvous = None
