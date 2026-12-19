@@ -108,3 +108,32 @@ document.querySelectorAll("form[method=post]").forEach((form) => {
     }
   });
 });
+
+const targetPrice = document.getElementById("target-price");
+const targetError = document.getElementById("target-price-error");
+if (targetPrice && targetError) {
+  function showPriceError() {
+    const validity = targetPrice.validity;
+    let message = "";
+    if (validity.badInput || validity.valueMissing) {
+      message = "Enter a target price, for example 99.00.";
+    } else if (validity.rangeUnderflow) {
+      message = "Enter a price of at least 0.01.";
+    } else if (validity.rangeOverflow) {
+      message = "Enter a price of 10,000,000 or less.";
+    } else if (validity.stepMismatch) {
+      message = "Use at most two decimal places, for example 99.95.";
+    }
+    targetError.textContent = message;
+    targetPrice.setAttribute("aria-invalid", String(!validity.valid));
+  }
+
+  targetPrice.addEventListener("invalid", (event) => {
+    event.preventDefault();
+    showPriceError();
+    targetPrice.focus();
+  });
+  targetPrice.addEventListener("input", () => {
+    if (targetError.textContent) showPriceError();
+  });
+}

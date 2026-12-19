@@ -10,10 +10,40 @@
     <div class="dashboard-heading"><div><h1>{{ section_title }}</h1><p>{{ 'Welcome back, ' ~ current_user.name.split(' ')[0] ~ '.' if section == 'overview' else 'All your ' ~ section_title|lower ~ ' in one place.' }}</p></div><span class="avatar" title="{{ current_user.name }}">{{ current_user.name[:1]|upper }}</span></div>
     {% if section == 'overview' %}
     <div class="stats-grid"><a class="stat-card" href="/dashboard/wishlist"><div class="stat-icon">{{ icon('heart') }}</div><div><span>Saved products</span><strong>{{ stats.wishlist }}</strong></div></a><a class="stat-card" href="/dashboard/alerts"><div class="stat-icon">{{ icon('bell') }}</div><div><span>Active alerts</span><strong>{{ stats.alerts }}</strong></div></a><a class="stat-card" href="/dashboard/history"><div class="stat-icon">{{ icon('history') }}</div><div><span>Recent searches</span><strong>{{ stats.searches }}</strong></div></a></div>
+    <section class="drop-summary" aria-labelledby="drop-heading">
+      <div>
+        <h2 id="drop-heading">Wishlist price drops</h2>
+        <p>How much lower prices are now than when first recorded. Only decreases count.</p>
+      </div>
+      {% for total in stats.savings %}
+        <div class="drop-total">
+          <span>{{ 'Sample' if total.sample else 'Live' }} · {{ total.currency }}</span>
+          <strong>{{ money(total.amount, total.currency) }}</strong>
+        </div>
+      {% else %}
+        {% if not wishlist %}
+          <a class="text-link" href="/">Find a product to track {{ icon('arrow') }}</a>
+        {% elif wishlist|selectattr('drop', 'ne', none)|list %}
+          <p>No drops among products with enough history.</p>
+        {% else %}
+          <p>Waiting for two recorded prices and a current offer.</p>
+        {% endif %}
+      {% endfor %}
+    </section>
     {% endif %}
     {% if section in ['overview', 'wishlist'] %}
     <section class="dashboard-section"><div class="section-heading"><h2>Saved Products</h2>{% if section == 'overview' %}<a href="/dashboard/wishlist" class="text-link">View All {{ icon('arrow') }}</a>{% else %}<a href="/" class="text-link">Find more products {{ icon('arrow') }}</a>{% endif %}</div>
-      {% if wishlist %}<div class="product-grid dashboard-products">{% for item in wishlist %}{% if section != 'overview' or loop.index <= 4 %}<article class="saved-card"><a href="/products/{{ item.product.id }}"><div class="saved-image">{{ product_image(item.product) }}{{ demo_badge(item.product) }}</div><h3>{{ item.product.name }}</h3></a><div class="saved-price">{{ money(item.product.price, item.product.currency or 'USD') }}</div><div class="saved-actions"><a class="text-link" href="/products/{{ item.product.id }}">View product {{ icon('arrow') }}</a><form method="post" action="/actions/wishlist/{{ item.id }}/delete">{{ csrf() }}<button class="icon-button remove-button" type="submit" aria-label="Remove {{ item.product.name }} from wishlist" title="Remove from wishlist">{{ icon('trash') }}</button></form></div></article>{% endif %}{% endfor %}</div>{% else %}{{ empty_state('heart', 'No saved products yet', 'Search for something you’re eyeing and save it here to track its price.') }}{% endif %}
+      {% if wishlist %}<div class="product-grid dashboard-products">{% for item in wishlist %}{% if section != 'overview' or loop.index <= 4 %}<article class="saved-card"><a href="/products/{{ item.product.id }}"><div class="saved-image">{{ product_image(item.product) }}{{ demo_badge(item.product) }}</div><h3>{{ item.product.name }}</h3></a><div class="saved-price">{{ money(item.product.price, item.product.currency or 'USD') }}</div>
+        {% if item.drop %}
+          <p class="price-drop">Down {{ money(item.drop, item.product.currency) }} since first recorded</p>
+        {% elif item.product.price is none %}
+          <p class="muted small">Waiting for a current offer.</p>
+        {% elif item.drop is none %}
+          <p class="muted small">Not enough price history yet.</p>
+        {% else %}
+          <p class="muted small">At or above the first recorded price.</p>
+        {% endif %}
+        <div class="saved-actions"><a class="text-link" href="/products/{{ item.product.id }}">View product {{ icon('arrow') }}</a><form method="post" action="/actions/wishlist/{{ item.id }}/delete">{{ csrf() }}<button class="icon-button remove-button" type="submit" aria-label="Remove {{ item.product.name }} from wishlist" title="Remove from wishlist">{{ icon('trash') }}</button></form></div></article>{% endif %}{% endfor %}</div>{% else %}{{ empty_state('heart', 'No saved products yet', 'Search for something you’re eyeing and save it here to track its price.') }}{% endif %}
     </section>{% endif %}
     <div class="{{ 'dashboard-columns' if section == 'overview' else '' }}">
     {% if section in ['overview', 'alerts'] %}
