@@ -82,6 +82,8 @@ Check each offer's source when a search mixes educational examples and retail pr
 
 The HTML scrapers skip prices that explicitly contradict the site's currency. For example, a book marked `$12` is skipped instead of being recorded as £12. Neither scraper converts currencies.
 
+For SerpAPI, a displayed price and an extracted amount must agree when both are supplied. For example, a result showing `$129.99` with an extracted value of `12.99` is skipped to avoid recording a false price drop. A single valid price field is sufficient.
+
 For HTML searches, terms containing digits must match whole words. A search for `Galaxy S2` excludes `Galaxy S20`. Words without digits still allow prefix matches. Spacing or punctuation differences in model numbers can prevent a match.
 
 If a later book page fails after an earlier page returned matches, the search keeps those matches and reports the failed page in the API's `warnings` list. A missing title in that response may be on an unread page. If no matches were collected before the failure, the other providers can still return their results.
@@ -90,7 +92,7 @@ If a later book page fails after an earlier page returned matches, the search ke
 
 Copy `.env.example` to `.env` and supply only the integrations you need. Never commit `.env`.
 
-- **SerpAPI:** set `SERPAPI_KEY` for the original `google_shopping` API integration. US/English shopping results are normalized. Displayed prices must be a single positive amount in USD (`$`/`USD`) or GBP (`£`/`GBP`); currency codes are case-insensitive. Unsupported or conflicting currency labels, price ranges and unparseable displayed prices are skipped even when a numeric `extracted_price` is present. A missing display price or an amount without a currency label retains the USD default for the US search; no currency conversion is performed. Live trending fetches the original four category queries concurrently. APIs may have quotas or charge fees.
+- **SerpAPI:** set `SERPAPI_KEY` for the `google_shopping` API integration. US/English searches accept a single positive amount in USD (`$`/`USD`) or GBP (`£`/`GBP`). Currency codes are case-insensitive. Unlabelled amounts default to USD. No currency conversion is performed. Unsupported or conflicting labels, ranges and unreadable displayed prices are skipped even when a numeric `extracted_price` is present. Live trending fetches four category queries concurrently. APIs may have quotas or charge fees.
 - **Google login:** set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL`. Register the callback exactly with Google, normally `http://127.0.0.1:5000/api/auth/google/callback`. Changing the server port requires changing both callback settings. The login button appears only when credentials are configured. OpenID Connect verifies the identity/email. Existing local accounts are not automatically linked to a Google account.
 - **Email alerts:** set `RESEND_API_KEY` and `EMAIL_FROM` to a sender authorized by your Resend account. Non-demo triggered alerts call Resend using HTTPX. A durable in-app notification remains available even if delivery fails; its API `email_status` shows `sent`, `failed` or `disabled`. There is no automatic retry queue.
 
