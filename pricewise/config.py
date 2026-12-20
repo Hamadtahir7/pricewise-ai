@@ -32,6 +32,7 @@ def load_config() -> dict:
         "DATA_DIR": user_data_directory(),
         "SECRET_KEY": os.getenv("PRICEWISE_SECRET_KEY") or None,
         "MODE": os.getenv("PRICEWISE_MODE", "demo").lower(),
+        "COUNTRY_HEADER": os.getenv("PRICEWISE_COUNTRY_HEADER", ""),
         "SCHEDULER_ENABLED": env_bool("PRICEWISE_SCHEDULER_ENABLED", True),
         "SCRAPING_ENABLED": env_bool("PRICEWISE_SCRAPING_ENABLED", True),
         "SERPAPI_KEY": os.getenv("SERPAPI_KEY", ""),

@@ -17,7 +17,7 @@
       </div>
       {% for total in stats.savings %}
         <div class="drop-total">
-          <span>{{ 'Sample' if total.sample else 'Live' }} · {{ total.currency }}</span>
+          <span>{{ 'Sample' if total.sample else 'Live' }} · {{ total.currency }} listings</span>
           <strong>{{ money(total.amount, total.currency) }}</strong>
         </div>
       {% else %}
@@ -48,7 +48,7 @@
     <div class="{{ 'dashboard-columns' if section == 'overview' else '' }}">
     {% if section in ['overview', 'alerts'] %}
     <section class="panel dashboard-section"><div class="section-heading"><h2>{{ 'Active Price Alerts' if section == 'overview' else 'Your Price Alerts' }}</h2>{% if section == 'overview' %}<a class="text-link" href="/dashboard/alerts">View All</a>{% endif %}</div>
-      <div class="alert-list">{% for alert in alerts %}{% if section != 'overview' or loop.index <= 5 %}<article class="alert-row"><div><a href="/products/{{ alert.product.id }}" class="row-title">{{ alert.product.name }}</a><p class="muted small">Target: {{ money(alert.targetPrice, alert.product.currency or 'USD') }}{% if alert.product.is_demo %} · Demo alert{% endif %}</p></div><div class="alert-controls"><span class="status status-{{ alert.status }}">{{ 'Tracking' if alert.status == 'active' else alert.status|title }}</span>{% if alert.status == 'active' %}<form method="post" action="/actions/alerts/{{ alert.id }}/cancel">{{ csrf() }}<button class="text-button small" type="submit">Cancel</button></form>{% endif %}</div></article>{% endif %}{% else %}<div class="small-empty">{{ icon('bell') }}<p>No price alerts yet.</p><span>Open a product and choose Set Price Alert.</span></div>{% endfor %}</div>
+      <div class="alert-list">{% for alert in alerts %}{% if section != 'overview' or loop.index <= 5 %}<article class="alert-row"><div><a href="/products/{{ alert.product.id }}" class="row-title">{{ alert.product.name }}</a><p class="muted small">Target: {{ money(alert.targetPrice, alert.product.currency or 'USD', false) }}{% if alert.product.is_demo %} · Demo alert{% endif %}</p></div><div class="alert-controls"><span class="status status-{{ alert.status }}">{{ 'Tracking' if alert.status == 'active' else alert.status|title }}</span>{% if alert.status == 'active' %}<form method="post" action="/actions/alerts/{{ alert.id }}/cancel">{{ csrf() }}<button class="text-button small" type="submit">Cancel</button></form>{% endif %}</div></article>{% endif %}{% else %}<div class="small-empty">{{ icon('bell') }}<p>No price alerts yet.</p><span>Open a product and choose Set Price Alert.</span></div>{% endfor %}</div>
       <a href="/" class="button button-outline full-width">{{ icon('bell') }} Add New Alert</a>
       {% if alerts %}<form method="post" action="/actions/tracking/check" class="tracking-form">{{ csrf() }}<button type="submit" class="button button-soft full-width">{{ icon('history') }} Check tracked prices now</button><p class="field-help">Demo alerts use sample prices. Live alerts use current provider results.</p></form>{% endif %}
     </section>{% endif %}

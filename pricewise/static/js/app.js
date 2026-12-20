@@ -42,16 +42,19 @@ function svgElement(tag, attributes = {}, text = null) {
   return node;
 }
 
-document.querySelectorAll(".price-chart").forEach((container) => {
+function drawPriceHistory(container, currency, factor = 1, digits = 2) {
+  container.replaceChildren();
   try {
-    const points = JSON.parse(container.dataset.history).filter((point) => Number.isFinite(Number(point.price)));
+    const points = JSON.parse(container.dataset.history).filter((point) => Number.isFinite(Number(point.price)))
+      .map((point) => ({...point, price: Number(point.price) * factor}));
     if (points.length < 2) return;
-    const width = 680, height = 190, left = 64, top = 14, bottom = 32;
+    const width = 680, height = 190, left = 130, top = 14, bottom = 32;
     const values = points.map((point) => Number(point.price));
     const low = Math.min(...values), high = Math.max(...values);
     const padding = Math.max((high - low) * 0.15, high * 0.01, 0.5);
     const min = low - padding, max = high + padding;
-    const money = new Intl.NumberFormat(undefined, {style: "currency", currency: container.dataset.currency || "USD", maximumFractionDigits: 2});
+    const money = new Intl.NumberFormat(undefined, {style: "currency", currency,
+      minimumFractionDigits: digits, maximumFractionDigits: digits});
     const x = (index) => left + index * (width - left - 20) / (points.length - 1);
     const y = (value) => top + (max - value) * (height - top - bottom) / (max - min);
     const svg = svgElement("svg", {viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true", class: "history-svg"});
@@ -73,6 +76,10 @@ document.querySelectorAll(".price-chart").forEach((container) => {
   } catch (_) {
     container.textContent = "The chart is unavailable. Open the price history data below.";
   }
+}
+
+document.querySelectorAll(".price-chart").forEach((container) => {
+  drawPriceHistory(container, container.dataset.currency || "USD");
 });
 
 const voiceButton = document.querySelector(".voice-search");

@@ -25,8 +25,8 @@
 </svg>
 {%- endmacro %}
 
-{% macro money(price, currency='USD') -%}
-{% if price is not none %}{% if currency == 'USD' %}${% elif currency == 'GBP' %}£{% elif currency == 'EUR' %}€{% else %}{{ currency }} {% endif %}{{ '%.2f'|format(price|float) }}{% else %}Price unavailable{% endif %}
+{% macro money(price, currency='USD', localize=true) -%}
+{% if price is not none %}{% if localize and config.RETAIL_ONLY %}<span data-amount="{{ price }}" data-source-currency="{{ currency }}">{% endif %}{% if currency == 'USD' %}${% elif currency == 'GBP' %}£{% elif currency == 'EUR' %}€{% else %}{{ currency }} {% endif %}{{ '%.2f'|format(price|float) }}{% if localize and config.RETAIL_ONLY %}</span>{% endif %}{% else %}Price unavailable{% endif %}
 {%- endmacro %}
 
 {% macro demo_badge(product) -%}

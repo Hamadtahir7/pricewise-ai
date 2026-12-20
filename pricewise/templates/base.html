@@ -10,6 +10,10 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% if retail_only %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/currency.css') }}">
+  <script src="{{ url_for('static', filename='js/currency.js') }}" defer></script>
+  {% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -34,6 +38,21 @@
     </div>
     <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden><a href="/features">Features</a><a href="/how-it-works">How it Works</a><a href="/pricing">Pricing</a>{% if current_user %}<a href="/dashboard">Dashboard</a>{% endif %}</nav>
   </header>
+  {% if retail_only and request.endpoint in ('web.home', 'web.search', 'web.product', 'web.dashboard') %}
+  <div class="currency-strip" id="currency-strip" hidden>
+    <div class="container currency-options">
+      <label for="display-country">Country</label>
+      <select id="display-country">
+        <option value="">Automatic</option>
+        {% for code, country in countries.items() %}
+        <option value="{{ code }}">{{ country[0] }} · {{ country[1] }}</option>
+        {% endfor %}
+      </select>
+      <span id="currency-status" role="status"></span>
+      <a id="rate-credit" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" hidden>Rates by Exchange Rate API</a>
+    </div>
+  </div>
+  {% endif %}
   {% if mode == 'demo' %}<div class="mode-banner">{{ icon('info') }}<span><strong>Demo mode</strong> · Sample prices for demonstration. No purchase or payment takes place here.</span></div>{% endif %}
   <div class="flash-container container" aria-live="polite">
   {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash flash-{{ category }}" role="status">{{ icon('info') }}<span>{{ message }}</span><button type="button" class="flash-dismiss" aria-label="Dismiss message">×</button></div>{% endfor %}

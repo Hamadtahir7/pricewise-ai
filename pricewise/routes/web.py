@@ -9,6 +9,7 @@ from pricewise.models import db, User, Wishlist, PriceAlert, SearchHistory, Noti
 from pricewise.security import establish_session, login_required
 from pricewise.services.accounts import register_user, authenticate_user, get_product, dashboard_data, add_wishlist, set_alert, owned_record
 from pricewise.services.catalog import search_catalog, trending_deals, serialize_product
+from pricewise.services.currency import conversion_factors, converted_price, countries
 from pricewise.services.tracking import run_price_tracker
 from pricewise.routes.api import record_search, alternatives_for
 from pricewise.utils import clean_text, money, local_return_path
@@ -25,11 +26,15 @@ def home():
 @web.get("/search")
 def search():
     query = clean_text(request.args.get("q", ""), "Search query", 1, 200)
+    retail_only = current_app.config["RETAIL_ONLY"]
+    budget_currency = request.args.get("max_currency", "USD").upper() if retail_only else ""
+    if retail_only and budget_currency not in {currency for _, currency in countries().values()}:
+        raise BadRequest("Choose a valid price filter currency.")
+    max_price = money(request.args["max_price"], "Maximum price") if request.args.get("max_price") else None
     data = search_catalog(query, request.args.get("mode"))
     results = data["results"]
     stores = sorted({offer["store"] for product in results for offer in product["offers"]})
     selected_store = request.args.get("store", "")
-    max_price = money(request.args["max_price"], "Maximum price") if request.args.get("max_price") else None
     if selected_store:
         filtered = []
         for product in results:
@@ -38,21 +43,39 @@ def search():
                 product = {**product, "offers": offers, "price": min(o["price"] for o in offers), "source": selected_store, "link": offers[0]["link"]}
                 filtered.append(product)
         results = filtered
-    if max_price:
+    if retail_only and results:
+        sources = {product["currency"] for product in results}
+        factors, _ = conversion_factors(budget_currency, sources)
+        if max_price and sources - factors.keys():
+            raise BadRequest("Exchange rates are unavailable for this budget. Clear the price filter and try again.")
+        for product in results:
+            product["comparison_price"] = converted_price(product["price"], factors.get(product["currency"]), budget_currency)
+        if max_price:
+            results = [p for p in results if p["comparison_price"] is not None and p["comparison_price"] <= max_price]
+    elif max_price:
         results = [product for product in results if product["price"] is not None and product["price"] <= max_price]
-    sort = request.args.get("sort", "price_asc")
-    if sort not in {"price_asc", "price_desc", "name", "price", ""}:
+    sort = request.args.get("sort", "relevance" if retail_only else "price_asc")
+    if sort not in {"price_asc", "price_desc", "name", "price", "", "relevance"}:
         raise BadRequest("Choose a valid sort order.")
-    results.sort(key=(lambda p: (p["currency"], p["name"].lower())) if sort == "name" else (lambda p: (p["currency"], p["price"] if p["price"] is not None else float("inf"))), reverse=sort == "price_desc")
+    if sort == "name":
+        results.sort(key=lambda p: (p["currency"], p["name"].lower()))
+    elif retail_only and sort != "relevance" and all(p["comparison_price"] is not None for p in results):
+        results.sort(key=lambda p: p["comparison_price"], reverse=sort == "price_desc")
+    elif sort != "relevance":
+        results.sort(key=lambda p: (p["currency"], p["price"] if p["price"] is not None else float("inf")),
+                     reverse=sort == "price_desc")
     record_search(query)
-    alternatives = alternatives_for(results[0]) if results else []
+    alternatives = alternatives_for(results[0]) if results and not retail_only else []
     return render_template("search.html", query=query, results=results, stores=stores, selected_store=selected_store, max_price=max_price,
-                           sort=sort, source_mode=data["source_mode"], notice=data["notice"], alternatives=alternatives)
+                           sort=sort, source_mode=data["source_mode"], notice=data["notice"], alternatives=alternatives,
+                           budget_currency=budget_currency)
 
 
 @web.get("/products/<product_id>")
 def product(product_id):
     item = serialize_product(get_product(product_id))
+    if current_app.config["RETAIL_ONLY"] and item["is_demo"]:
+        return redirect(url_for("web.search", q=item["name"]))
     return render_template("product.html", product=item, alternatives=alternatives_for(item))
 
 
