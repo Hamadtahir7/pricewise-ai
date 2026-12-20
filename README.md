@@ -69,6 +69,23 @@ python scripts/check_live_sources.py
 
 This command performs actual internet requests and reports counts, a normalized example and any source failures. Deterministic unit tests use HTML fixtures and HTTPX mock transports instead.
 
+### Reading search results
+
+Check each offer's source when a search mixes educational examples and retail prices. A successful network request alone does not make a price a retail offer.
+
+| Source | Price type | Currency | Stored provenance |
+| --- | --- | --- | --- |
+| Offline catalog | Hand-authored sample | USD | `demo` |
+| Books to Scrape | Educational sample fetched from HTML | GBP | `scraped_sandbox` |
+| Web Scraper electronics | Educational sample fetched from HTML | USD | `scraped_sandbox` |
+| Google Shopping through SerpAPI | Retail offer returned by the provider | USD or GBP | `serpapi` |
+
+The HTML scrapers skip prices that explicitly contradict the site's currency. For example, a book marked `$12` is skipped instead of being recorded as £12. Neither scraper converts currencies.
+
+For HTML searches, terms containing digits must match whole words. A search for `Galaxy S2` excludes `Galaxy S20`. Words without digits still allow prefix matches. Spacing or punctuation differences in model numbers can prevent a match.
+
+If a later book page fails after an earlier page returned matches, the search keeps those matches and reports the failed page in the API's `warnings` list. A missing title in that response may be on an unread page. If no matches were collected before the failure, the other providers can still return their results.
+
 ## Optional integrations
 
 Copy `.env.example` to `.env` and supply only the integrations you need. Never commit `.env`.
