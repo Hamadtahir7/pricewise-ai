@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from bs4 import BeautifulSoup
 
-from .common import AccessPolicy, parse_price, query_matches, safe_web_url
+from .common import AccessPolicy, ScrapingError, parse_price, query_matches, safe_web_url
 
 BASE_URL = "https://books.toscrape.com/"
 
@@ -31,12 +31,20 @@ def parse_books(html: str, page_url: str = BASE_URL) -> list[dict]:
     return offers
 
 
-async def scrape_books(query: str, policy: AccessPolicy, *, max_pages: int = 2) -> list[dict]:
-    """Read at most three catalog pages, respecting robots and per-origin pacing."""
+async def scrape_books(
+    query: str, policy: AccessPolicy, *, max_pages: int = 2, notices: list[str] | None = None,
+) -> list[dict]:
+    """Return earlier matches on a later page failure when the caller can report it."""
     offers = []
     for page in range(1, max(1, min(max_pages, 3)) + 1):
         page_url = BASE_URL if page == 1 else f"{BASE_URL}catalogue/page-{page}.html"
-        html = await policy.fetch_html(page_url)
+        try:
+            html = await policy.fetch_html(page_url)
+        except ScrapingError as exc:
+            if not offers or notices is None:
+                raise
+            notices.append(f"Books to Scrape: results are incomplete. Page {page} failed. {exc}")
+            break
         offers.extend(item for item in parse_books(html, page_url)
                       if query_matches(query, item["title"], item["category"]))
     return offers

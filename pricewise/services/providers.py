@@ -105,6 +105,7 @@ async def fetch_live_offers(query: str, config: Mapping[str, Any]) -> tuple[list
     query = query.strip()
     jobs = []
     names = []
+    notices: list[str] = []
     key = str(config.get("SERPAPI_KEY") or "").strip()
     scraping_enabled = _enabled(config.get("SCRAPING_ENABLED", True))
     transport = config.get("HTTPX_TRANSPORT")
@@ -121,12 +122,11 @@ async def fetch_live_offers(query: str, config: Mapping[str, Any]) -> tuple[list
             # Pacing is a fixed policy, never controlled by untrusted request parameters.
             policy = AccessPolicy(client, timeout=timeout)
             names.extend(["Books to Scrape", "Web Scraper"])
-            jobs.extend([scrape_books(query, policy), scrape_electronics(query, policy)])
+            jobs.extend([scrape_books(query, policy, notices=notices), scrape_electronics(query, policy)])
         if not jobs:
             return [], ["No live providers are enabled. Configure SerpAPI or enable educational HTML scraping."]
         outcomes = await asyncio.gather(*jobs, return_exceptions=True)
     offers = []
-    notices = []
     for name, outcome in zip(names, outcomes):
         if isinstance(outcome, BaseException):
             if isinstance(outcome, asyncio.CancelledError):
