@@ -66,12 +66,22 @@ def query_matches(query: str, title: str, category: str) -> bool:
         "computers": "laptop", "computer": "laptop", "smartphone": "phone",
         "smartphones": "phone", "phones": "phone", "tablets": "tablet",
     }
-    tokens = [aliases.get(word, word) for word in re.findall(r"\w+", query.lower()) if len(word) > 1]
+    tokens = [aliases.get(word, word) for word in re.findall(r"\w+", query.lower())
+              if len(word) > 1 or word.isdigit()]
     if not tokens:
         return False
     haystack = {aliases.get(word, word) for word in re.findall(r"\w+", f"{title} {category}".lower())}
     broad = {"electronics", "technology", "all", "products"}
-    return all(any(word.startswith(token) for word in haystack) or (token in broad and category != "books") for token in tokens)
+    for token in tokens:
+        if token in broad and category != "books":
+            continue
+        # Model numbers must match as a whole: S2 is not S20, and 9 is not 90.
+        if any(char.isdigit() for char in token):
+            if token not in haystack:
+                return False
+        elif not any(word.startswith(token) for word in haystack):
+            return False
+    return True
 
 
 class AccessPolicy:
