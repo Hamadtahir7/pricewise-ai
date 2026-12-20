@@ -68,8 +68,14 @@ async def fetch_serpapi(query: str, client: httpx.AsyncClient, api_key: str) -> 
             params={"engine": "google_shopping", "q": query, "api_key": api_key, "gl": "us", "hl": "en"},
             timeout=client.timeout, follow_redirects=False,
         ) as response:
+            if response.status_code in {401, 403}:
+                raise ProviderError("Access denied. Check the SerpAPI key and account permissions.")
+            if response.status_code == 429:
+                raise ProviderError("Search limit reached. Check the SerpAPI quota or try again later.")
+            if 500 <= response.status_code < 600:
+                raise ProviderError("Shopping search is temporarily unavailable. Try again later.")
             if response.status_code != 200:
-                raise ProviderError("SerpAPI is unavailable or its credentials/quota need attention.")
+                raise ProviderError("SerpAPI declined the search request.")
             content = bytearray()
             async for chunk in response.aiter_bytes():
                 content.extend(chunk)
@@ -82,8 +88,12 @@ async def fetch_serpapi(query: str, client: httpx.AsyncClient, api_key: str) -> 
         if not isinstance(results, list):
             raise ProviderError("SerpAPI returned an unexpected result format.")
         return [offer for item in results[:100] if (offer := normalize_serpapi_item(item))]
-    except (httpx.HTTPError, ValueError, TypeError):
-        raise ProviderError("SerpAPI could not be reached or returned an invalid response.") from None
+    except httpx.TimeoutException:
+        raise ProviderError("Shopping search timed out. Try again later.") from None
+    except httpx.HTTPError:
+        raise ProviderError("SerpAPI could not be reached. Try again later.") from None
+    except (ValueError, TypeError):
+        raise ProviderError("SerpAPI returned an invalid response.") from None
 
 
 def _enabled(value: object) -> bool:
