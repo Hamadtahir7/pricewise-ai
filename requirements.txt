@@ -8,3 +8,4 @@ python-dotenv>=1.1,<2
 Authlib>=1.6.6,<2
 requests>=2.32.4,<3
 waitress>=3.0.2,<4
+Babel>=2.19,<3

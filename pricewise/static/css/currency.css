@@ -1,0 +1,40 @@
+.currency-strip {
+  background: #f8faff;
+  border-bottom: 1px solid var(--soft-border);
+}
+.currency-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding-block: 10px;
+  color: #475569;
+  font-size: 13px;
+}
+.currency-options label { font-weight: 600; color: var(--indigo-900); }
+.currency-options select {
+  max-width: min(100%, 270px);
+  min-height: 36px;
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: var(--indigo-900);
+  font: inherit;
+}
+.currency-options a { margin-inline-start: auto; text-decoration: underline; color: var(--indigo-700); }
+.original-amount {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #526078;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+[data-source-currency] { overflow-wrap: anywhere; }
+.card-price .original-amount, .hero-price .original-amount, .table-price .original-amount { display: block; }
+@media (max-width: 640px) {
+  .currency-options select { flex: 1; min-width: 0; }
+  .currency-options #currency-status { flex-basis: 100%; }
+  .currency-options a { margin-inline-start: 0; }
+}

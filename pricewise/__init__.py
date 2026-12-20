@@ -12,6 +12,7 @@ from werkzeug.exceptions import HTTPException
 from pricewise.config import load_config, persistent_secret
 from pricewise.models import db
 from pricewise.security import LoginLimiter, csrf_token, load_user_and_check_csrf
+from pricewise.services.currency import RateCache, countries
 
 
 def create_app(config_override: dict | None = None) -> Flask:
@@ -36,12 +37,14 @@ def create_app(config_override: dict | None = None) -> Flask:
         app.logger.addHandler(handler)
     db.init_app(app)
     app.extensions["login_limiter"] = LoginLimiter()
+    app.extensions["currency_rates"] = RateCache()
     app.before_request(load_user_and_check_csrf)
 
     @app.context_processor
     def template_context():
         return {"current_user": getattr(g, "user", None), "csrf_token": csrf_token,
                 "mode": app.config["MODE"], "retail_only": app.config["RETAIL_ONLY"],
+                "countries": countries() if app.config["RETAIL_ONLY"] else {},
                 "google_enabled": bool(app.extensions.get("google_oauth"))}
 
     @app.after_request

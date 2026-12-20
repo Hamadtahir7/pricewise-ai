@@ -1,6 +1,7 @@
 """REST endpoints retaining the original PriceWise API paths."""
 from __future__ import annotations
 
+from babel.numbers import get_currency_precision
 from flask import Blueprint, current_app, g, jsonify, request, session
 from sqlalchemy import select, delete
 from werkzeug.exceptions import BadRequest
@@ -9,6 +10,7 @@ from pricewise.models import db, Product, Wishlist, PriceAlert, SearchHistory, N
 from pricewise.security import csrf_token, establish_session, issue_token, login_required
 from pricewise.services.accounts import register_user, authenticate_user, get_product, add_wishlist, set_alert, dashboard_data, owned_record, serialize_wishlist, serialize_alert
 from pricewise.services.catalog import search_catalog, trending_deals, serialize_product, history_data, identity_for
+from pricewise.services.currency import conversion_factors, countries, resolve_country
 from pricewise.services.recommendations import detect_category, rank_alternatives
 from pricewise.services.tracking import run_price_tracker
 from pricewise.utils import clean_text, money, safe_url
@@ -39,6 +41,18 @@ def alternatives_for(product: dict, mode: str | None = None) -> list[dict]:
     candidates = search_catalog(category, effective_mode)["results"]
     candidates = [candidate for candidate in candidates if candidate["provenance"] == product.get("provenance")]
     return rank_alternatives(product["title"], product["price"], candidates, product["currency"])
+
+
+@api.get("/display-currency")
+def display_currency():
+    code = resolve_country()
+    name, currency = countries()[code]
+    sources = set(request.args.get("from", "USD").upper().split(","))
+    if not sources <= {"USD", "GBP"}:
+        raise BadRequest("Unsupported listing currency.")
+    factors, date = conversion_factors(currency, sources)
+    return jsonify(country=code, name=name, currency=currency, date=date, digits=get_currency_precision(currency),
+                   factors={key: float(value) for key, value in factors.items()})
 
 
 @api.get("/health")

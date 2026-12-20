@@ -58,7 +58,15 @@ Set `PRICEWISE_MODE` in `.env` for the application default. The search filter al
 
 For retail-only search, set `PRICEWISE_MODE=live`, `PRICEWISE_SCRAPING_ENABLED=0` and a private `SERPAPI_KEY`, then restart. Search and trending use Google Shopping US even if an old link requests demo or automatic mode. Missing listings and provider failures are shown without substituting sample prices. Search results follow provider order by default. Open a listing for its comparison and price history.
 
-Actual HTML scraping uses **HTTPX + BeautifulSoup**, independently of SerpAPI:
+### Local currency in retail-only mode
+
+Install the updated requirements and restart. The country selector uses a saved browser choice first, followed by an optional proxy country header, the browser time zone, the region in the browser language, and finally the United States. Choose Automatic to clear a saved choice. Only set `PRICEWISE_COUNTRY_HEADER` behind a trusted proxy that overwrites that header on every request and prevents direct access to the app.
+
+Listings still come from Google Shopping US. JavaScript displays estimates alongside the original price using [ExchangeRate-API](https://www.exchangerate-api.com/docs/free). The server caches daily rates and stops using data older than 48 hours. It sends no visitor location or search terms to the rate provider. Without JavaScript or a usable rate the site shows original amounts. History uses the same snapshot for all points. Budgets include their currency in the search URL. Existing filters keep that currency when shared. Alerts, retailer checkout, stored prices and the product API use original currencies.
+
+### Educational HTML scraping
+
+The sandbox uses **HTTPX + BeautifulSoup** independently of SerpAPI.
 
 - [Books to Scrape](https://books.toscrape.com/): at most two catalog pages by default; search `books` or a title on those pages.
 - [Web Scraper's educational e-commerce site](https://webscraper.io/test-sites/e-commerce/allinone/computers/laptops): bounded fixed categories for laptops, tablets and phones.

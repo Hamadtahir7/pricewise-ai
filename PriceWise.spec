@@ -16,6 +16,7 @@ datas = [
     (str(package_root / "static"), "pricewise/static"),
 ]
 datas += collect_data_files("certifi")
+datas += collect_data_files("babel")
 datas += copy_metadata("APScheduler")
 hiddenimports = collect_submodules("apscheduler") + [
     "sqlalchemy.dialects.sqlite",
