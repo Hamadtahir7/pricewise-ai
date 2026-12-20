@@ -100,6 +100,22 @@ def _enabled(value: object) -> bool:
     return value is True or (isinstance(value, str) and value.lower() in {"1", "true", "yes", "on"})
 
 
+def _best_store_offers(offers: list[dict]) -> list[dict]:
+    """Choose the lowest listing per product and retailer within this refresh."""
+    best: dict[tuple[str, str, str, str], dict] = {}
+    for offer in offers:
+        title = " ".join(offer["title"].lower().split())
+        store = " ".join(offer["source"].casefold().split())
+        key = (title, store, offer["currency"], offer["provenance"])
+        previous = best.get(key)
+        if previous is None or offer["price"] < previous["price"] or (
+            offer["price"] == previous["price"] and offer.get("link") and not previous.get("link")
+        ):
+            # Keep the URL and delivery details from the winning listing together.
+            best[key] = offer
+    return list(best.values())
+
+
 async def fetch_live_offers(query: str, config: Mapping[str, Any]) -> tuple[list[dict], list[str]]:
     """Fetch independent sources concurrently; report partial failures as safe notices.
 
@@ -146,13 +162,7 @@ async def fetch_live_offers(query: str, config: Mapping[str, Any]) -> tuple[list
                 notices.append(f"{name}: this source is temporarily unavailable.")
         else:
             offers.extend(outcome)
-    seen = set()
-    unique = []
-    for offer in offers:
-        identity = (offer["title"].casefold(), offer["source"].casefold(), offer["currency"], offer["link"])
-        if identity not in seen:
-            unique.append(offer)
-            seen.add(identity)
+    unique = _best_store_offers(offers)
     if any(item["provenance"] == "scraped_sandbox" for item in unique):
         notices.append("HTML was scraped live from educational sandbox websites. Their prices are sample values, not real retail offers.")
     if not key:
