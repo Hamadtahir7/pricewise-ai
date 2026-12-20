@@ -16,7 +16,7 @@ def parse_books(html: str, page_url: str = BASE_URL) -> list[dict]:
         if anchor is None or amount is None:
             continue
         title = str(anchor.get("title") or anchor.get_text(" ", strip=True)).strip()
-        price = parse_price(amount.get_text(strip=True))
+        price = parse_price(amount.get_text(strip=True), expected_currency="GBP")
         link = safe_web_url(anchor.get("href"), page_url, same_origin=True)
         if not title or price is None or link is None:
             continue

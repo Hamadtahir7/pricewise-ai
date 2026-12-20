@@ -20,23 +20,41 @@ class ScrapingError(Exception):
     """A source cannot be fetched safely or is temporarily unavailable."""
 
 
-def parse_price(value: object) -> float | None:
-    """Accept a single positive decimal amount, rejecting ranges and non-finite data."""
+def parse_money(value: object) -> tuple[float, str | None] | None:
+    """Parse one positive amount and retain its explicit currency, if present."""
     if isinstance(value, bool) or value is None:
         return None
     text = str(value).strip().replace("\xa0", " ")
     # Prices on the supported English-language sites use commas as thousands separators.
-    text = re.sub(r"^(?:USD|GBP|[$£]|Â£)\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s*(?:USD|GBP)$", "", text, flags=re.IGNORECASE)
-    if not re.fullmatch(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?", text):
+    match = re.fullmatch(
+        r"(?:(USD|GBP|[$£]|Â£)\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?:\s*(USD|GBP))?",
+        text, flags=re.IGNORECASE,
+    )
+    if not match:
+        return None
+    prefix, number, suffix = match.groups()
+    currencies = {"GBP" if marker.upper() in {"GBP", "£", "Â£"} else "USD"
+                  for marker in (prefix, suffix) if marker}
+    if len(currencies) > 1:
         return None
     try:
-        amount = Decimal(text.replace(",", ""))
+        amount = Decimal(number.replace(",", ""))
     except InvalidOperation:
         return None
     if not amount.is_finite() or not 0 < amount <= 1_000_000_000:
         return None
-    return float(amount)
+    return float(amount), next(iter(currencies), None)
+
+
+def parse_price(value: object, *, expected_currency: str | None = None) -> float | None:
+    """Reject prices that contradict the fixed currency of a scraper."""
+    parsed = parse_money(value)
+    if parsed is None:
+        return None
+    amount, currency = parsed
+    if expected_currency and currency and currency != expected_currency:
+        return None
+    return amount
 
 
 def safe_web_url(value: object, base_url: str = "", *, same_origin: bool = False) -> str | None:

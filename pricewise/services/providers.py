@@ -7,14 +7,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from collections.abc import Mapping
 from typing import Any
 
 import httpx
 
 from pricewise.scrapers import scrape_books, scrape_electronics
-from pricewise.scrapers.common import AccessPolicy, ScrapingError, parse_price, safe_web_url
+from pricewise.scrapers.common import AccessPolicy, ScrapingError, parse_money, parse_price, safe_web_url
 
 logger = logging.getLogger(__name__)
 SERPAPI_ENDPOINT = "https://serpapi.com/search.json"
@@ -29,13 +28,8 @@ def _serpapi_currency(display_price: object) -> str | None:
     if display_price is None or (isinstance(display_price, str) and not display_price.strip()):
         # Queries use gl=us; preserve the existing default when no label is supplied.
         return "USD"
-    if parse_price(display_price) is None:
-        return None
-    markers = re.findall(r"USD|GBP|[$£]", str(display_price), flags=re.IGNORECASE)
-    currencies = {"GBP" if marker.upper() in {"GBP", "£"} else "USD" for marker in markers}
-    if len(currencies) > 1:
-        return None
-    return next(iter(currencies), "USD")
+    parsed = parse_money(display_price)
+    return (parsed[1] or "USD") if parsed is not None else None
 
 
 def normalize_serpapi_item(item: object) -> dict | None:
@@ -49,7 +43,7 @@ def normalize_serpapi_item(item: object) -> dict | None:
     if currency is None:
         return None
     extracted = item.get("extracted_price")
-    price = parse_price(extracted if extracted is not None else item.get("price"))
+    price = parse_price(extracted if extracted is not None else item.get("price"), expected_currency=currency)
     if price is None:
         return None
     link = safe_web_url(item.get("link")) or safe_web_url(item.get("product_link"))
