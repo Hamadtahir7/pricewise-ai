@@ -3,13 +3,32 @@
 {% block title %}{{ query or 'Product search' }} — PriceWise AI{% endblock %}
 {% block content %}
 <div class="container search-page">
-  <form action="/search" method="get" class="search-bar results-search" role="search">{{ icon('search') }}<label for="results-query" class="sr-only">Search products</label><input id="results-query" name="q" type="search" value="{{ query }}" placeholder="Search any product..." required maxlength="200"><input type="hidden" name="mode" value="{{ request.args.get('mode', mode) }}"><button class="search-submit" type="submit" aria-label="Search products">{{ icon('arrow') }}</button></form>
-  <div class="results-heading"><p>{{ results|length }} result{{ 's' if results|length != 1 }}{% if query %} for <strong>“{{ query }}”</strong>{% endif %}</p>{% if source_mode == 'demo' %}<span class="badge badge-demo">Demo results · sample prices</span>{% elif source_mode == 'scraped_sandbox' %}<span class="badge badge-demo">Live scraping · sandbox sample prices</span>{% elif source_mode %}<span class="badge badge-live">Live results</span>{% endif %}</div>
+  <form action="/search" method="get" class="search-bar results-search" role="search">{{ icon('search') }}<label for="results-query" class="sr-only">Search products</label><input id="results-query" name="q" type="search" value="{{ query }}" placeholder="Search any product..." required maxlength="200">{% if not retail_only %}<input type="hidden" name="mode" value="{{ request.args.get('mode', mode) }}">{% endif %}<button class="search-submit" type="submit" aria-label="Search products">{{ icon('arrow') }}</button></form>
+  <div class="results-heading"><p>{{ results|length }} result{{ 's' if results|length != 1 }}{% if query %} for <strong>“{{ query }}”</strong>{% endif %}</p>{% if source_mode == 'demo' %}<span class="badge badge-demo">Demo results · sample prices</span>{% elif source_mode == 'scraped_sandbox' %}<span class="badge badge-demo">Live scraping · sandbox sample prices</span>{% elif source_mode %}<span class="badge badge-live">{{ 'Live results' if results else 'Live search' }}</span>{% endif %}</div>
   {% if notice %}<div class="source-notice">{{ icon('info') }} {{ notice }}</div>{% endif %}
-  <form class="filter-bar" action="/search" method="get"><input type="hidden" name="q" value="{{ query }}"><div class="filter-field"><label for="sort">Sort by</label><select id="sort" name="sort"><option value="price_asc" {% if sort in ['price_asc', 'price', ''] %}selected{% endif %}>Price: low to high</option><option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price: high to low</option><option value="name" {% if sort == 'name' %}selected{% endif %}>Product name</option></select></div><div class="filter-field"><label for="store">Retailer</label><select name="store" id="store"><option value="">All retailers</option>{% for store in stores %}{% set store_name = store.name if store is mapping else store %}<option value="{{ store_name }}" {% if selected_store == store_name %}selected{% endif %}>{{ store_name }}</option>{% endfor %}</select></div><div class="filter-field"><label for="max-price">Maximum price</label><input id="max-price" name="max_price" type="number" min="0.01" step="0.01" placeholder="Any price" value="{{ max_price or '' }}"></div><div class="filter-field"><label for="data-mode">Price source</label><select id="data-mode" name="mode">{% for value, label in [('demo', 'Demo catalog'), ('live', 'Live search'), ('auto', 'Automatic')] %}<option value="{{ value }}" {% if request.args.get('mode', mode) == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><button type="submit" class="button button-primary">Apply filters</button></form>
-  {% if results %}
+  <form class="filter-bar" action="/search" method="get"><input type="hidden" name="q" value="{{ query }}"><div class="filter-field"><label for="sort">Sort by</label><select id="sort" name="sort">
+      {% if retail_only %}<option value="relevance" {% if sort == 'relevance' %}selected{% endif %}>Best match</option>{% endif %}
+      <option value="price_asc" {% if sort in ['price_asc', 'price', ''] %}selected{% endif %}>Price: low to high</option><option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price: high to low</option><option value="name" {% if sort == 'name' %}selected{% endif %}>Product name</option></select></div><div class="filter-field"><label for="store">Retailer</label><select name="store" id="store"><option value="">All retailers</option>{% for store in stores %}{% set store_name = store.name if store is mapping else store %}<option value="{{ store_name }}" {% if selected_store == store_name %}selected{% endif %}>{{ store_name }}</option>{% endfor %}</select></div><div class="filter-field"><label for="max-price">Maximum price</label><input id="max-price" name="max_price" type="number" min="0.01" step="0.01" placeholder="Any price" value="{{ max_price or '' }}"></div>
+    {% if not retail_only %}<div class="filter-field"><label for="data-mode">Price source</label><select id="data-mode" name="mode">{% for value, label in [('demo', 'Demo catalog'), ('live', 'Live search'), ('auto', 'Automatic')] %}<option value="{{ value }}" {% if request.args.get('mode', mode) == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endif %}
+    <button type="submit" class="button button-primary">Apply filters</button></form>
+  {% if results and retail_only %}
+    <div class="product-grid">
+      {% for product in results %}{{ product_card(product) }}{% endfor %}
+    </div>
+  {% elif results %}
     {% set product = results[0] %}{% include 'partials/product_detail.html' %}
     {% if results|length > 1 %}<section class="other-products"><div class="section-heading"><h2>More Products</h2><span class="muted small">Compare each model separately</span></div><div class="product-grid">{% for product in results[1:] %}{{ product_card(product) }}{% endfor %}</div></section>{% endif %}
+  {% elif retail_only %}
+    <div class="empty-state">
+      {{ icon('search') }}
+      {% if stores and (selected_store or max_price) %}
+        <h1>No products match these filters</h1>
+        <a class="button button-primary" href="{{ url_for('web.search', q=query) }}">Clear filters</a>
+      {% else %}
+        <h1>No live listings to show</h1>
+        <a class="button button-primary" href="#results-query">Edit search</a>
+      {% endif %}
+    </div>
   {% else %}<div class="empty-state">{{ icon('search') }}<h1>No products found</h1><p>Try a different product name or adjust your filters.</p><a class="button button-primary" href="/search?q=headphones&mode=demo">Explore the demo catalog {{ icon('arrow') }}</a></div>{% endif %}
 </div>
 {% endblock %}

@@ -56,6 +56,8 @@ Demo checks repeat the current sample price. They do not invent fresh live price
 
 Set `PRICEWISE_MODE` in `.env` for the application default. The search filter also supports a mode for an individual search. Product records keep their provenance when opened later or tracked; demo records never become live records.
 
+For retail-only search, set `PRICEWISE_MODE=live`, `PRICEWISE_SCRAPING_ENABLED=0` and a private `SERPAPI_KEY`, then restart. Search and trending use Google Shopping US even if an old link requests demo or automatic mode. Missing listings and provider failures are shown without substituting sample prices. Search results follow provider order by default. Open a listing for its comparison and price history.
+
 Actual HTML scraping uses **HTTPX + BeautifulSoup**, independently of SerpAPI:
 
 - [Books to Scrape](https://books.toscrape.com/): at most two catalog pages by default; search `books` or a title on those pages.

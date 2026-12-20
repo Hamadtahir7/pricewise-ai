@@ -40,12 +40,17 @@ def search():
         results = filtered
     if max_price:
         results = [product for product in results if product["price"] is not None and product["price"] <= max_price]
-    sort = request.args.get("sort", "price_asc")
-    if sort not in {"price_asc", "price_desc", "name", "price", ""}:
+    retail_only = current_app.config["RETAIL_ONLY"]
+    sort = request.args.get("sort", "relevance" if retail_only else "price_asc")
+    if sort not in {"price_asc", "price_desc", "name", "price", "", "relevance"}:
         raise BadRequest("Choose a valid sort order.")
-    results.sort(key=(lambda p: (p["currency"], p["name"].lower())) if sort == "name" else (lambda p: (p["currency"], p["price"] if p["price"] is not None else float("inf"))), reverse=sort == "price_desc")
+    if sort == "name":
+        results.sort(key=lambda p: (p["currency"], p["name"].lower()))
+    elif sort != "relevance":
+        results.sort(key=lambda p: (p["currency"], p["price"] if p["price"] is not None else float("inf")),
+                     reverse=sort == "price_desc")
     record_search(query)
-    alternatives = alternatives_for(results[0]) if results else []
+    alternatives = alternatives_for(results[0]) if results and not retail_only else []
     return render_template("search.html", query=query, results=results, stores=stores, selected_store=selected_store, max_price=max_price,
                            sort=sort, source_mode=data["source_mode"], notice=data["notice"], alternatives=alternatives)
 
@@ -53,6 +58,8 @@ def search():
 @web.get("/products/<product_id>")
 def product(product_id):
     item = serialize_product(get_product(product_id))
+    if current_app.config["RETAIL_ONLY"] and item["is_demo"]:
+        return redirect(url_for("web.search", q=item["name"]))
     return render_template("product.html", product=item, alternatives=alternatives_for(item))
 
 

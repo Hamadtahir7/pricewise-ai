@@ -20,6 +20,7 @@ def create_app(config_override: dict | None = None) -> Flask:
     app.config.update(config_override or {})
     if app.config["MODE"] not in {"demo", "live", "auto"}:
         raise ValueError("PRICEWISE_MODE must be demo, live, or auto.")
+    app.config["RETAIL_ONLY"] = app.config["MODE"] == "live" and not app.config["SCRAPING_ENABLED"]
     directory = Path(app.config["DATA_DIR"])
     directory.mkdir(parents=True, exist_ok=True)
     app.config["DATA_DIR"] = directory
@@ -40,7 +41,8 @@ def create_app(config_override: dict | None = None) -> Flask:
     @app.context_processor
     def template_context():
         return {"current_user": getattr(g, "user", None), "csrf_token": csrf_token,
-                "mode": app.config["MODE"], "google_enabled": bool(app.extensions.get("google_oauth"))}
+                "mode": app.config["MODE"], "retail_only": app.config["RETAIL_ONLY"],
+                "google_enabled": bool(app.extensions.get("google_oauth"))}
 
     @app.after_request
     def response_headers(response):

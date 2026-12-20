@@ -171,16 +171,34 @@ def demo_search(query: str) -> list[dict]:
     return sorted(matches, key=lambda item: item["price"] or float("inf"))
 
 
-def search_catalog(query: str, mode: str | None = None) -> dict:
-    mode = mode or current_app.config["MODE"]
-    if mode not in {"demo", "live", "auto"}:
+def _search_mode(requested: str | None) -> str:
+    selected = requested or current_app.config["MODE"]
+    if selected not in {"demo", "live", "auto"}:
         raise BadRequest("Mode must be demo, live, or auto.")
+    # Old bookmarks and search forms may still carry mode=demo or mode=auto.
+    return "live" if current_app.config["RETAIL_ONLY"] else selected
+
+
+def search_catalog(query: str, mode: str | None = None) -> dict:
+    mode = _search_mode(mode)
     if mode == "demo":
         return {"results": demo_search(query), "source_mode": "demo", "notice": "Demo mode: illustrative sample prices, not live retailer offers."}
     from pricewise.services.providers import fetch_live_offers
+    retail_only = current_app.config["RETAIL_ONLY"]
+    if retail_only and not (current_app.config.get("SERPAPI_KEY") or "").strip():
+        return {"results": [], "source_mode": "live", "notice": "Retail search needs a SerpAPI key.",
+                "warnings": ["SerpAPI is not configured."]}
     offers, errors = asyncio.run(fetch_live_offers(query, dict(current_app.config)))
+    if retail_only:
+        offers = [offer for offer in offers if offer.get("provenance") == "serpapi" and not offer.get("is_demo")]
     products = persist_offers(offers)
     db.session.commit()
+    if retail_only:
+        notice = "Google Shopping US listings. Check the final price and availability with the retailer."
+        if not products:
+            notice = " ".join(errors) if errors else "No priced US listings matched this search. Try a brand or model name."
+        return {"results": [serialize_product(p) for p in products], "source_mode": "live",
+                "notice": notice, "warnings": errors}
     if products:
         sandbox = all(product.is_demo for product in products)
         notice = "Live HTML scraping of sandbox websites: prices are samples." if sandbox else "Live provider results. Check price, shipping and availability with the retailer."
@@ -193,14 +211,12 @@ def search_catalog(query: str, mode: str | None = None) -> dict:
 
 
 def trending_deals(mode: str | None = None) -> dict:
-    selected = mode or current_app.config["MODE"]
+    selected = _search_mode(mode)
     if selected == "demo":
         names = [DEMO_PRODUCTS[index][0] for index in (0, 3, 5, 7)]
         products = list(db.session.scalars(select(Product).where(Product.name.in_(names), Product.provenance == "demo")))
         products.sort(key=lambda p: names.index(p.name))
         return {"results": [serialize_product(p) for p in products], "source_mode": "demo", "notice": "Demo mode: illustrative sample prices, not live retailer offers."}
-    if selected not in {"demo", "live", "auto"}:
-        raise BadRequest("Mode must be demo, live, or auto.")
     if current_app.config.get("SERPAPI_KEY"):
         from pricewise.services.providers import fetch_serpapi
         config = dict(current_app.config)
@@ -221,6 +237,9 @@ def trending_deals(mode: str | None = None) -> dict:
             products = persist_offers(cheapest)
             db.session.commit()
             return {"results": [serialize_product(p) for p in products], "source_mode": "live", "notice": "Live trending picks across headphones, watches, laptops and coffee makers. Verify final prices with the retailer."}
+    if current_app.config["RETAIL_ONLY"]:
+        return {"results": [], "source_mode": "live",
+                "notice": "Trending offers are unavailable right now. Search for a product above."}
     # Without credentials the HTML sandbox can still demonstrate live scraping.
     data = search_catalog("laptop", selected)
     data["results"] = sorted(data["results"], key=lambda p: (p["currency"], p["price"] or float("inf")))[:4]
