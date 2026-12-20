@@ -40,11 +40,14 @@ async def scrape_books(
         page_url = BASE_URL if page == 1 else f"{BASE_URL}catalogue/page-{page}.html"
         try:
             html = await policy.fetch_html(page_url)
+            page_offers = parse_books(html, page_url)
+            if not page_offers:
+                raise ScrapingError("No readable listings were found on the book catalog page.")
         except ScrapingError as exc:
             if not offers or notices is None:
                 raise
             notices.append(f"Books to Scrape: results are incomplete. Page {page} failed. {exc}")
             break
-        offers.extend(item for item in parse_books(html, page_url)
+        offers.extend(item for item in page_offers
                       if query_matches(query, item["title"], item["category"]))
     return offers

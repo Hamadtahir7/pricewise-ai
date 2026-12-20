@@ -88,6 +88,8 @@ For HTML searches, terms containing digits must match whole words. A search for 
 
 If a later book page fails after an earlier page returned matches, the search keeps those matches and reports the failed page in the API's `warnings` list. A missing title in that response may be on an unread page. If no matches were collected before the failure, the other providers can still return their results.
 
+The scrapers read fixed catalog pages before filtering by your query. A page with no readable listings produces a source warning, even if the site returned HTTP 200. A readable page with no matching products produces an empty result without that warning.
+
 ## Optional integrations
 
 Copy `.env.example` to `.env` and supply only the integrations you need. Never commit `.env`.
