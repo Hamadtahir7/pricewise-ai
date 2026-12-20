@@ -84,6 +84,8 @@ The HTML scrapers skip prices that explicitly contradict the site's currency. Fo
 
 For SerpAPI, a displayed price and an extracted amount must agree when both are supplied. For example, a result showing `$129.99` with an extracted value of `12.99` is skipped to avoid recording a false price drop. A single valid price field is sufficient.
 
+During a live search or tracking refresh, PriceWise keeps the lowest listed price from each retailer for the same product title, currency and source type. For example, if one store lists the same model for $90 and $75, PriceWise keeps the $75 listing and its link, regardless of result order. When prices tie, a listing with a usable link wins over one without a link. Each refresh starts fresh, so an old discount cannot override today's higher price.
+
 For HTML searches, terms containing digits must match whole words. A search for `Galaxy S2` excludes `Galaxy S20`. Words without digits still allow prefix matches. Spacing or punctuation differences in model numbers can prevent a match.
 
 If a later book page fails after an earlier page returned matches, the search keeps those matches and reports the failed page in the API's `warnings` list. A missing title in that response may be on an unread page. If no matches were collected before the failure, the other providers can still return their results.
