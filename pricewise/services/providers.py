@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -23,6 +24,20 @@ class ProviderError(Exception):
     """Safe, user-facing explanation of a provider failure, without API credentials."""
 
 
+def _serpapi_currency(display_price: object) -> str | None:
+    """Validate displayed currency before trusting a separate numeric price."""
+    if display_price is None or (isinstance(display_price, str) and not display_price.strip()):
+        # Queries use gl=us; preserve the existing default when no label is supplied.
+        return "USD"
+    if parse_price(display_price) is None:
+        return None
+    markers = re.findall(r"USD|GBP|[$£]", str(display_price), flags=re.IGNORECASE)
+    currencies = {"GBP" if marker.upper() in {"GBP", "£"} else "USD" for marker in markers}
+    if len(currencies) > 1:
+        return None
+    return next(iter(currencies), "USD")
+
+
 def normalize_serpapi_item(item: object) -> dict | None:
     """Normalize Google Shopping fields without inventing absent prices or links."""
     if not isinstance(item, Mapping):
@@ -30,9 +45,8 @@ def normalize_serpapi_item(item: object) -> dict | None:
     title = item.get("title")
     if not isinstance(title, str) or not title.strip():
         return None
-    raw_price = str(item.get("price") or "")
-    currency = "GBP" if "£" in raw_price or "GBP" in raw_price else "USD"
-    if any(symbol in raw_price for symbol in ("€", "EUR", "₹", "INR", "CAD", "AUD", "PKR")):
+    currency = _serpapi_currency(item.get("price"))
+    if currency is None:
         return None
     extracted = item.get("extracted_price")
     price = parse_price(extracted if extracted is not None else item.get("price"))
