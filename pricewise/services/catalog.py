@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import httpx
+import re
 from datetime import timedelta
 from urllib.parse import quote, urlsplit
 
+import httpx
 from flask import current_app
 from sqlalchemy import select
 from werkzeug.exceptions import BadRequest
@@ -33,6 +34,13 @@ DEMO_PRODUCTS = [
     ("Everyday Cotton Crew Neck T-Shirt", "Fashion", "product", 14.99),
     ("Whole Bean Medium Roast Coffee 1kg", "Groceries", "coffee", 18.99),
     ("Python Programming Student Handbook", "Books", "book", 24.99),
+    ("Apple iPhone 14 128GB", "Electronics", "phone", 449.00),
+    ("Apple iPhone 15 128GB", "Electronics", "phone", 549.00),
+    ("Apple iPhone 15 Pro Max 256GB", "Electronics", "phone", 799.00),
+    ("Apple iPhone 16 128GB", "Electronics", "phone", 699.00),
+    ("Apple iPhone 16 Pro Max 256GB", "Electronics", "phone", 949.00),
+    ("Apple iPhone 17 256GB", "Electronics", "phone", 849.00),
+    ("Apple iPhone 17 Pro Max 256GB", "Electronics", "phone", 1099.00),
 ]
 
 
@@ -125,9 +133,11 @@ def persist_offers(offers: list[dict], record_history: bool = True) -> list[Prod
 
 
 def seed_demo_catalog() -> None:
-    if db.session.scalar(select(Product).where(Product.provenance == "demo").limit(1)):
-        return
+    # Add new samples on existing installations without resetting saved history.
+    existing = set(db.session.scalars(select(Product.identity).where(Product.provenance == "demo")))
     for title, category, image, amount in DEMO_PRODUCTS:
+        if identity_for(title, "USD", "demo") in existing:
+            continue
         offers = [{"title": title, "price": round(amount * factor, 2), "currency": "USD",
                    "category": category, "thumbnail": f"/static/images/{image}.svg",
                    "source": store, "is_demo": True, "provenance": "demo", "link": None}
@@ -138,16 +148,27 @@ def seed_demo_catalog() -> None:
     db.session.commit()
 
 
+def _demo_terms(text: str) -> set[str]:
+    text = re.sub(r"\bi[\s-]*phones?(?=\d|\b)", "iphone ", text.casefold())
+    text = re.sub(r"(?<=\d)\s+gb\b", "gb", text)
+    text = re.sub(r"\bsmart\s*watch(es)?\b", "smart watch", text)
+    text = re.sub(r"\bwatches\b", "watch", text)
+    return set(re.findall(r"[^\W_]+", text))
+
+
 def demo_search(query: str) -> list[dict]:
-    words = query.lower().replace("smartwatch", "smart watch").split()
+    words = _demo_terms(query)
+    if not words:
+        return []
     matches = []
     for product in db.session.scalars(select(Product).where(Product.provenance == "demo")):
-        haystack = (product.name + " " + product.category).lower()
-        score = sum(word in haystack for word in words)
-        if score:
-            matches.append((score / max(len(words), 1), serialize_product(product)))
-    matches.sort(key=lambda row: (-row[0], row[1]["price"] or float("inf")))
-    return [item for _, item in matches]
+        terms = _demo_terms(f"{product.name} {product.category}")
+        if terms & {"iphone", "smartphone"}:
+            terms.update({"phone", "phones", "smartphone", "smartphones"})
+        if all(word in terms or word + "s" in terms or
+               (word.endswith("s") and word[:-1] in terms) for word in words):
+            matches.append(serialize_product(product))
+    return sorted(matches, key=lambda item: item["price"] or float("inf"))
 
 
 def search_catalog(query: str, mode: str | None = None) -> dict:

@@ -50,7 +50,7 @@ Demo checks repeat the current sample price. They do not invent fresh live price
 
 | Mode | Behavior |
 | --- | --- |
-| `demo` (default) | Offline, hand-authored catalog with 17 sample products, three sample stores each and seven illustrative history points. Every sample price is labelled. No external requests for demo browsing or demo tracking. |
+| `demo` (default) | Offline catalog with 24 sample products, including seven iPhone models. Each has three sample stores and seven illustrative history points. Prices are labelled as samples. Demo browsing and tracking make no external requests. |
 | `live` | Concurrent optional SerpAPI and real HTML scraping. No fallback to the offline catalog. Failure or no matching products is explained. |
 | `auto` | Attempts live sources first; if none return matches, explicitly announces the fallback to demo prices. |
 
