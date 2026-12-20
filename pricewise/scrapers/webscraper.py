@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from bs4 import BeautifulSoup
 
-from .common import AccessPolicy, parse_price, query_matches, safe_web_url
+from .common import AccessPolicy, ScrapingError, parse_price, query_matches, safe_web_url
 
 BASE_URL = "https://webscraper.io"
 CATEGORY_PATHS = {
@@ -43,5 +43,8 @@ async def scrape_electronics(query: str, policy: AccessPolicy) -> list[dict]:
     category = "tablet" if "tablet" in lower else "phone" if "phone" in lower else "laptop"
     page_url = BASE_URL + CATEGORY_PATHS[category]
     html = await policy.fetch_html(page_url)
-    return [item for item in parse_electronics(html, page_url, category)
+    page_offers = parse_electronics(html, page_url, category)
+    if not page_offers:
+        raise ScrapingError("No readable listings were found on the electronics category page.")
+    return [item for item in page_offers
             if query_matches(query, item["title"] + " " + item["description"], category)]

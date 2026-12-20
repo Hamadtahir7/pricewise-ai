@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 
 from pricewise.scrapers import scrape_books, scrape_electronics
-from pricewise.scrapers.common import AccessPolicy, ScrapingError, parse_money, parse_price, safe_web_url
+from pricewise.scrapers.common import AccessPolicy, ScrapingError, parse_money, safe_web_url
 
 logger = logging.getLogger(__name__)
 SERPAPI_ENDPOINT = "https://serpapi.com/search.json"
@@ -23,13 +23,19 @@ class ProviderError(Exception):
     """Safe, user-facing explanation of a provider failure, without API credentials."""
 
 
-def _serpapi_currency(display_price: object) -> str | None:
-    """Validate displayed currency before trusting a separate numeric price."""
-    if display_price is None or (isinstance(display_price, str) and not display_price.strip()):
-        # Queries use gl=us; preserve the existing default when no label is supplied.
-        return "USD"
-    parsed = parse_money(display_price)
-    return (parsed[1] or "USD") if parsed is not None else None
+def _serpapi_price(display: object, extracted: object) -> tuple[float, str] | None:
+    """Require both fields to agree when a shopping result supplies two prices."""
+    has_display = display is not None and (not isinstance(display, str) or bool(display.strip()))
+    primary = parse_money(display if has_display else extracted)
+    if primary is None:
+        return None
+    amount, label = primary
+    currency = label or "USD"  # US shopping query
+    if has_display and extracted is not None:
+        other = parse_money(extracted)
+        if other is None or other[0] != amount or other[1] not in (None, currency):
+            return None
+    return amount, currency
 
 
 def normalize_serpapi_item(item: object) -> dict | None:
@@ -39,13 +45,10 @@ def normalize_serpapi_item(item: object) -> dict | None:
     title = item.get("title")
     if not isinstance(title, str) or not title.strip():
         return None
-    currency = _serpapi_currency(item.get("price"))
-    if currency is None:
+    parsed = _serpapi_price(item.get("price"), item.get("extracted_price"))
+    if parsed is None:
         return None
-    extracted = item.get("extracted_price")
-    price = parse_price(extracted if extracted is not None else item.get("price"), expected_currency=currency)
-    if price is None:
-        return None
+    price, currency = parsed
     link = safe_web_url(item.get("link")) or safe_web_url(item.get("product_link"))
     return {
         "title": title.strip()[:500], "price": price, "currency": currency,
@@ -65,8 +68,14 @@ async def fetch_serpapi(query: str, client: httpx.AsyncClient, api_key: str) -> 
             params={"engine": "google_shopping", "q": query, "api_key": api_key, "gl": "us", "hl": "en"},
             timeout=client.timeout, follow_redirects=False,
         ) as response:
+            if response.status_code in {401, 403}:
+                raise ProviderError("Access denied. Check the SerpAPI key and account permissions.")
+            if response.status_code == 429:
+                raise ProviderError("Search limit reached. Check the SerpAPI quota or try again later.")
+            if 500 <= response.status_code < 600:
+                raise ProviderError("Shopping search is temporarily unavailable. Try again later.")
             if response.status_code != 200:
-                raise ProviderError("SerpAPI is unavailable or its credentials/quota need attention.")
+                raise ProviderError("SerpAPI declined the search request.")
             content = bytearray()
             async for chunk in response.aiter_bytes():
                 content.extend(chunk)
@@ -79,8 +88,12 @@ async def fetch_serpapi(query: str, client: httpx.AsyncClient, api_key: str) -> 
         if not isinstance(results, list):
             raise ProviderError("SerpAPI returned an unexpected result format.")
         return [offer for item in results[:100] if (offer := normalize_serpapi_item(item))]
-    except (httpx.HTTPError, ValueError, TypeError):
-        raise ProviderError("SerpAPI could not be reached or returned an invalid response.") from None
+    except httpx.TimeoutException:
+        raise ProviderError("Shopping search timed out. Try again later.") from None
+    except httpx.HTTPError:
+        raise ProviderError("SerpAPI could not be reached. Try again later.") from None
+    except (ValueError, TypeError):
+        raise ProviderError("SerpAPI returned an invalid response.") from None
 
 
 def _enabled(value: object) -> bool:

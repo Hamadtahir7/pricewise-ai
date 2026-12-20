@@ -150,6 +150,8 @@ class AccessPolicy:
                                if key.lower() not in {"content-encoding", "content-length"}}
                     return httpx.Response(response.status_code, headers=headers,
                                           content=bytes(body), request=response.request)
+        except httpx.TimeoutException:
+            raise ScrapingError("Source could not be reached before the timeout. Try again later.") from None
         except httpx.HTTPError:
             # Never include an exception URL here: other providers use credential params.
             raise ScrapingError("Source could not be reached. Please try again later.") from None
@@ -183,6 +185,10 @@ class AccessPolicy:
             if not math.isfinite(interval) or interval > 30:
                 raise ScrapingError("Website crawl limits require a slower, separately configured job.")
             response = await self._request(url, interval)
+            if response.status_code == 429:
+                raise ScrapingError("The website is limiting requests. Try again later.")
+            if 500 <= response.status_code < 600:
+                raise ScrapingError("The website is temporarily unavailable. Try again later.")
             if response.status_code != 200:
                 raise ScrapingError("The website declined the request or returned an unavailable page.")
             content_type = response.headers.get("content-type", "text/html")
